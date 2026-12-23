@@ -11,6 +11,7 @@ from gtg.hooks import handle
 from gtg.runner import execute
 from gtg.sessions import Sessions, key
 from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class HookTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()
@@ -106,7 +108,8 @@ class HookTests(unittest.TestCase):
     def test_native_context_fields_are_preserved(self):
         agy = handle("antigravity", "PreInvocation", self.agy)
         cli = handle("gemini-cli", "BeforeAgent", {**self.cli, "hook_event_name": "BeforeAgent"})
-        self.assertIn("ephemeralMessage", agy["injectSteps"][0])
+        self.assertIn("systemMessage", agy["injectSteps"][0])
+        self.assertNotIn("ephemeralMessage", json.dumps(agy), "폐기된 필드를 쓰지 않습니다.")
         self.assertIn("additionalContext", cli["hookSpecificOutput"])
         self.assertNotIn("llm_request", json.dumps(cli))
 

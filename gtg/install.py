@@ -142,7 +142,11 @@ def install(source: Path, root: Path, platform: str, scope: str) -> dict:
         safe_path(shared / MANIFEST)
         if (shared / MANIFEST).is_file() and (shared / MANIFEST).read_bytes() == (target / MANIFEST).read_bytes():
             shared_repair = install(source, root, "antigravity", "global")
-    return {**report, "ok": report["ok"] and not bool(registration and registration.get("failed")),
+    # 작업 공간 플러그인은 App의 제한 모드에서 훅과 에이전트가 말없이 빠집니다(규칙과 스킬만 남음).
+    # https://antigravity.google/docs/workspace-trust (2026-12-23 확인)
+    trust = ({"trust_notice": "Antigravity App에서 이 폴더를 신뢰하기 전에는 GTG 훅과 검토 에이전트가 실행되지 않습니다."}
+             if platform == "antigravity" and scope == "workspace" else {})
+    return {**report, **trust, "ok": report["ok"] and not bool(registration and registration.get("failed")),
             "target": str(target), "backup": str(backup) if backup else None,
             "legacy_backup": str(legacy_backup) if legacy_backup else None,
             "shared_host_backup": str(shared_backup) if shared_backup else None,

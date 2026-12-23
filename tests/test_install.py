@@ -23,12 +23,13 @@ class InstallTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve() / "한글 공백 프로젝트"
         self.root.mkdir()
 
-    def test_antigravity_install_executes_both_hooks_and_preserves_other_files(self):
+    def test_antigravity_install_executes_every_hook_and_preserves_other_files(self):
         custom = self.root / ".agents/rules/mine.md"
         custom.parent.mkdir(parents=True)
         custom.write_text("user rule")
         result = install(ROOT, self.root, "antigravity", "workspace")
-        self.assertEqual(result["hooks_executed"], 2)
+        self.assertEqual(result["hooks_executed"], 3)
+        self.assertIn("신뢰", result["trust_notice"], "제한 모드에서 훅이 빠진다는 사실을 알려야 합니다.")
         self.assertEqual(custom.read_text(), "user rule")
         self.assertTrue((Path(result["target"]) / "skills/gtg-build/SKILL.md").exists())
 
@@ -39,6 +40,7 @@ class InstallTests(unittest.TestCase):
         hooks = json.loads((target / "hooks/hooks.json").read_text())
         self.assertEqual(hooks["hooks"]["AfterAgent"][0]["hooks"][0]["timeout"], 5000)
         self.assertEqual(result["hooks_executed"], 2)
+        self.assertNotIn("trust_notice", result)
 
     def test_reinstall_backs_up_previous_package_and_uninstall_preserves_it(self):
         first = install(ROOT, self.root, "antigravity", "workspace")

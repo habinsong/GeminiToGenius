@@ -16,9 +16,6 @@ from pathlib import Path
 import shutil
 import tempfile
 
-from urllib.parse import unquote, urlparse
-from urllib.request import url2pathname
-
 from .spec import private, relative
 
 DIRECTORY = "GTG_COVERAGE_DIR"
@@ -164,6 +161,10 @@ class Session:
 
     def files(self) -> set[Path]:
         if self._files is None:
+            # urllib.request는 http 계층까지 불러옵니다. 상태만 읽는 훅에는 필요 없습니다.
+            from urllib.parse import unquote, urlparse
+            from urllib.request import url2pathname
+
             found = set()
             records = self.directory / "records"
             for path in sorted(records.glob("*.json")) if records.is_dir() else []:

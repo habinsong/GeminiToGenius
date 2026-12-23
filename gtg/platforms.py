@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 # Antigravity Desktop·IDE와 Antigravity CLI는 같은 하네스를 사용하므로 훅 계약이 같습니다.
 # 설치 위치만 다릅니다. Gemini CLI 확장은 별도 계약을 유지합니다.
 ANTIGRAVITY = ("antigravity", "antigravity-cli")
 PLATFORMS = (*ANTIGRAVITY, "gemini-cli")
 
-EVENTS = {**{name: ("PreInvocation", "Stop") for name in ANTIGRAVITY},
+EVENTS = {**{name: ("PreInvocation", "Stop", "PostToolUse") for name in ANTIGRAVITY},
           "gemini-cli": ("BeforeAgent", "AfterAgent")}
 
 NAME = "geminitogenius"
@@ -33,3 +35,22 @@ def antigravity(platform: str) -> bool:
     if platform not in PLATFORMS:
         raise ValueError("지원하지 않는 호스트입니다.")
     return platform in ANTIGRAVITY
+
+
+SESSION_ID = re.compile(r"[a-zA-Z0-9_-]{1,128}")
+
+
+def session_id(value: object) -> str:
+    """호스트가 준 세션 식별자를 확인합니다."""
+    if not isinstance(value, str) or not SESSION_ID.fullmatch(value):
+        raise ValueError("호스트 세션 식별자가 올바르지 않습니다.")
+    return value
+
+
+def session_key(platform: str, value: object) -> str:
+    """저장소에는 원래 식별자 대신 호스트와 묶은 해시를 남깁니다."""
+    antigravity(platform)
+    # 상태가 없는 호출에는 필요 없으므로 늦게 불러옵니다.
+    import hashlib
+
+    return hashlib.sha256(f"{platform}:{session_id(value)}".encode()).hexdigest()

@@ -10,6 +10,7 @@ from gtg.hooks import handle
 from gtg.sessions import Sessions, key
 from gtg.spec import MAX_RESUMES, validate
 from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 def spec(max_resumes=None):
@@ -35,6 +36,7 @@ class SpecBudgetTests(unittest.TestCase):
 
 class HookBudgetTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name).resolve()
@@ -51,6 +53,18 @@ class HookBudgetTests(unittest.TestCase):
         return handle("antigravity", "Stop",
                       {"conversationId": "long-session", "workspacePaths": [str(self.workspace)],
                        "executionNum": execution, "fullyIdle": True, "terminationReason": "model_stop"})
+
+    def test_next_turn_is_not_mistaken_for_a_duplicate_stop(self):
+        """executionNum은 턴마다 0부터 다시 세므로 새 턴의 첫 종료도 검증 대상이어야 합니다."""
+        self.register(max_resumes=2)
+        self.assertEqual(self.stop(0)["decision"], "continue")
+        self.assertEqual(self.stop(0)["decision"], "stop", "같은 턴의 같은 종료는 한 번만 처리합니다.")
+        handle("antigravity", "PreInvocation", {"conversationId": "long-session",
+                                                 "workspacePaths": [str(self.workspace)], "invocationNum": 0})
+        self.assertEqual(self.stop(0)["decision"], "continue")
+        handle("antigravity", "PreInvocation", {"conversationId": "long-session",
+                                                 "workspacePaths": [str(self.workspace)], "invocationNum": 0})
+        self.assertIn("상한 2회", self.stop(0)["reason"], "재개 횟수는 턴이 바뀌어도 누적됩니다.")
 
     def resumes_until_pause(self):
         for execution in range(MAX_RESUMES + 3):

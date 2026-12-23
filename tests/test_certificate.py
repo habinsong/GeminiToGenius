@@ -185,7 +185,7 @@ class InstalledCertificateTests(unittest.TestCase):
             stage = Path(directory).resolve() / "stage"
             build(Path(__file__).resolve().parents[1], stage, stage, "antigravity")
             manifest = json.loads((stage / "plugin.json").read_text())
-            self.assertEqual(set(manifest), {"$schema", "name", "description"})
+            self.assertEqual(set(manifest), {"$schema", "name", "version", "description"})
             self.assertEqual(manifest["$schema"], "https://antigravity.google/schemas/v1/plugin.json")
             self.assertRegex(manifest["name"], r"\A[a-zA-Z0-9_-]+\Z")
             self.assertTrue(manifest["description"].strip())

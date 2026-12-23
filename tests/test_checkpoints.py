@@ -12,6 +12,7 @@ from gtg.hooks import handle
 from gtg.runner import status
 from gtg.sessions import Sessions, key
 from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class CheckpointTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()
@@ -75,7 +77,7 @@ class CheckpointTests(unittest.TestCase):
         process = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
         self.assertFalse(json.loads(process.stdout)["verified"])
-        context = handle("antigravity", "PreInvocation", {"conversationId": "checkpoint-session", "workspacePaths": [str(self.root)], "invocationNum": 1})
+        context = handle("antigravity", "PreInvocation", {"conversationId": "checkpoint-session", "workspacePaths": [str(self.root)], "invocationNum": 0})
         self.assertIn(self.note["next_action"], str(context))
         self.assertIn("검증 근거가 아닌", str(context))
 

@@ -6,11 +6,13 @@ GTG는 **플랫폼 훅**(호스트가 턴마다 호출)과 **로컬 실행 코�
 호스트(Antigravity / agy / Gemini CLI)
    │  훅 이벤트
    ▼
-gtg/hooks.py ──▶ gtg/sessions.py ──▶ gtg/store.py  (SQLite + 파일 기반 실행 잠금)
-   │                                      ▲
-   ├── 안내 문구 gtg/context_message.py    │
-   └── 교훈 기록 gtg/lessons.py            │
-                                          │
+gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
+   │                                      │
+   ├── 교훈 기록 gtg/lessons.py            ├── 안내 문구 gtg/context_message.py
+   │                                      ▼
+   │                          gtg/sessions.py ──▶ gtg/store.py  (SQLite + 파일 기반 실행 잠금)
+   │                                                 ▲
+   └── 모델 호출마다 실행되는 가벼운 경로            │
 모델이 부르는 명령 ──▶ gtg/runner.py ──────┘
    │                      ├─ gtg/spec.py       명세 검증, 파일 지문, 감시 범위 예산
    │                      ├─ gtg/coverage.py   실제 실행 파일 관측
@@ -41,10 +43,15 @@ gtg/hooks.py ──▶ gtg/sessions.py ──▶ gtg/store.py  (SQLite + 파일 
 | `gtg/store.py` | 작업, 실행과 메모의 SQLite 상태와 실행 중 여부를 알리는 파일 잠금 |
 | `gtg/runner.py` | 검증 명령 실행과 현재 상태 조회 |
 | `gtg/coverage.py` | 검사가 실제로 실행한 코드 파일 관찰 |
+| `gtg/output.py` | 검사 출력의 비공개 로그 보관과 모델에게 보낼 요약 |
 | `gtg/certificate.py` | 완료 증명서 생성과 상태 DB 없는 재실행 |
 | `gtg/checkpoints.py` | 검증과 분리된 재개용 메모 |
 | `gtg/sessions.py` | 호스트 세션 연결과 재개 예산과 중단 |
-| `gtg/hooks.py` | 호스트 이벤트를 로컬 증거와 연결 |
+| `gtg/hooks.py` | 호스트 이벤트의 입력 확인과 상태가 필요 없는 호출의 빠른 응답 |
+| `gtg/hook_state.py` | 등록된 작업 상태에 따른 턴 시작 안내와 종료 재개 판정 |
+| `gtg/notices.py` | 대화에 이미 넣은 안내의 지문을 사용자 캐시에 남겨 같은 안내의 반복 주입을 막기 |
+| `gtg/reminders.py` | 코드를 고친 뒤 실행하지 않았을 때의 짧은 알림 |
+| `gtg/tool_output.py` | 모델이 직접 돌린 빌드·시험의 큰 출력을 대화에 들어가기 전에 줄이기 |
 | `gtg/context_message.py` | 훅 안내의 표현. IO 없음 |
 | `gtg/lessons.py` | 검증에서 확인된 교훈의 근거 확인, 저장과 최근 목록 조회 |
 | `gtg/discovery.py` | 읽기 전용 작업 후보 조회 |

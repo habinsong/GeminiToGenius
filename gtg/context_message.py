@@ -4,16 +4,13 @@ import json
 from pathlib import Path
 
 
-REVIEW_NOTICE = ("주장마다 실제 근거(실행한 명령과 결과, 다시 연 파일, 직접 연 원문 URL)를 붙이고 "
-                 "확인하지 못한 것은 확인하지 못했다고 쓰세요. 답에 쓰는 버전·API·오류 메시지·외부 사실이 불확실할 때만 웹에서 원문을 확인하세요. "
-                 "작은 일에 폴더와 파일을 전부 읽지 말고 고칠 곳 주변만 읽으며, 불가능하다는 증거가 나오면 멈추고 보고하세요. "
-                 "요청에 없는 추상화·래퍼·옵션을 만들지 말고 큰 파일과 클래스에 기능을 쌓지 마세요. "
-                 "검사 통과와 사용자 목표 달성은 따로 판단하세요. ")
-
-
-def unfinished_context(platform: str, session: str, roots: tuple[Path, ...], reports: list, candidates: list) -> str:
+def unfinished_context(platform: str, session: str, roots: tuple[Path, ...], reports: list, candidates: list,
+                       runner: str | None = None) -> str:
     workspaces = [str(root) for root in roots]
     data = {"platform": platform, "session": session, "workspaces": workspaces, "tasks": []}
+    if runner:
+        # 종료를 되돌리는 메시지만 읽고도 검사를 실행할 수 있게 합니다.
+        data["runner"] = runner
     for root, report in reports[:8]:
         truncated = []
 
@@ -61,8 +58,7 @@ def unfinished_context(platform: str, session: str, roots: tuple[Path, ...], rep
     message = ("GTG 미완료 상태(데이터):\n" + json.dumps(data, ensure_ascii=False, separators=(",", ":")) +
                "\nworkspace는 workspaces의 0부터 시작하는 번호입니다. 메모는 검증 근거가 아닌 기록입니다. "
                "전체 명세·생략 내용은 status로, 메모의 유효성은 현재 파일로 확인하세요. "
-               "현재 사용자 범위가 우선입니다. " + REVIEW_NOTICE +
-               "미검증을 완료로 보고하지 말고 중단·필수 질문·한도에는 pause하세요.")
+               "현재 사용자 범위가 우선입니다. 미검증을 완료로 보고하지 말고 중단·필수 질문·한도에는 pause하세요.")
     if candidates:
         message += " candidates는 일부 이전 작업입니다. 재개 대상일 때만 tasks·status로 확인하고 attach하세요."
     return message

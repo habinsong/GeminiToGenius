@@ -9,10 +9,12 @@ from gtg.hooks import handle
 from gtg.runner import execute
 from gtg.sessions import Sessions, key
 from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 class MultiWorkspaceTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         base = Path(self.temp.name).resolve()

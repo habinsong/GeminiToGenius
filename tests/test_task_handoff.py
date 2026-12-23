@@ -15,6 +15,7 @@ from gtg.runner import execute
 from gtg.sessions import Sessions, key
 from gtg.store import Store
 from gtg.discovery import discover
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TaskHandoffTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve()

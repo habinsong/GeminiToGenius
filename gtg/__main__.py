@@ -214,6 +214,25 @@ def change_pause(store: Store, args) -> dict:
     return {"ok": True, "paused": args.command == "pause"}
 
 
+# 모델이 직접 만든 명세를 결과마다 되돌려주지 않습니다. 원문 명세와 전체 목록은 status가 보여 줍니다.
+BRIEF_COMMANDS = {"start", "verify", "recover", "checkpoint"}
+LIST_LIMIT = 20
+
+
+def brief(result: dict) -> dict:
+    """명세를 빼고 긴 파일 목록을 줄인 결과입니다."""
+    checks = []
+    for check in result["checks"]:
+        item = {name: value for name, value in check.items() if name != "executed_watch" and value is not None}
+        for name in ("unexecuted_watch", "unobservable_watch"):
+            values = item.get(name)
+            if values and len(values) > LIST_LIMIT:
+                item[name] = values[:LIST_LIMIT]
+                item[f"omitted_{name}"] = len(values) - LIST_LIMIT
+        checks.append(item)
+    return {**{name: value for name, value in result.items() if name != "spec"}, "checks": checks}
+
+
 def stateful(store: Store, args, state_root: Path, state_path: Path) -> tuple[dict, int] | int:
     """상태를 여는 명령입니다. 자체 출력을 마친 명령은 종료 코드만 돌려줍니다."""
     if args.command == "start":
@@ -264,6 +283,8 @@ def main() -> int:
         if "task_id" in result:
             result["continuation"] = Sessions(store).for_task(result["task_id"])
         result["state_path"] = str(state_path)
+        if args.command in BRIEF_COMMANDS:
+            result = brief(result)
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return code
     except (OSError, ValueError, sqlite3.Error) as error:

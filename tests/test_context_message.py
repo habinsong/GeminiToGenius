@@ -11,15 +11,17 @@ from gtg.hooks import handle
 from gtg.runner import execute, status
 from gtg.sessions import Sessions, key
 from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 def state_data(response):
-    message = response["injectSteps"][0]["ephemeralMessage"]
+    message = response["injectSteps"][0]["systemMessage"]["systemMessage"]
     return json.loads(message.splitlines()[1])
 
 
 class ContextMessageTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
@@ -27,7 +29,7 @@ class ContextMessageTests(unittest.TestCase):
         self.store = Store(self.root / ".gtg/state.sqlite3")
         self.addCleanup(self.store.close)
         self.session = key("antigravity", "context-session")
-        self.payload = {"conversationId": "context-session", "workspacePaths": [str(self.root)], "invocationNum": 1}
+        self.payload = {"conversationId": "context-session", "workspacePaths": [str(self.root)], "invocationNum": 0}
 
     def task(self, goal="결과를 검증합니다.", count=1):
         spec = {"schema_version": 1, "goal": goal, "checks": [{
@@ -50,7 +52,7 @@ class ContextMessageTests(unittest.TestCase):
         self.assertEqual(data["workspaces"][item["workspace"]], str(self.root))
         self.assertEqual(item["task_id"], task)
         self.assertEqual(item["unverified"], {"check-0": "pending"})
-        self.assertEqual(result["injectSteps"][0]["ephemeralMessage"].count(str(self.root)), 1)
+        self.assertEqual(result["injectSteps"][0]["systemMessage"]["systemMessage"].count(str(self.root)), 1)
 
     def test_passed_check_reports_what_it_never_executed(self):
         (self.root / "covered.py").write_text("VALUE = 1\n")
@@ -94,13 +96,13 @@ class ContextMessageTests(unittest.TestCase):
         self.assertEqual(full["checkpoint"]["summary"], note["summary"].strip())
         self.assertEqual(len(full["checks"]), 12)
 
-    def test_each_invocation_rechecks_files_and_does_not_rely_on_previous_message(self):
+    def test_each_turn_start_rechecks_files_and_later_calls_add_nothing(self):
         task = self.task(count=2)
         execute(self.store, task, "check-0")
-        first = state_data(self.context())
-        self.payload["invocationNum"] = 2
-        self.assertEqual(state_data(self.context()), first)
+        self.assertEqual(state_data(self.context())["tasks"][0]["unverified"], {"check-1": "pending"})
         (self.root / "source.txt").write_text("changed")
+        # 같은 턴의 다음 모델 호출은 이미 대화에 있는 상태를 되풀이하지 않습니다.
+        self.assertEqual(handle("antigravity", "PreInvocation", {**self.payload, "invocationNum": 3}), {})
         current = state_data(self.context())["tasks"][0]
         self.assertEqual(current["unverified"], {"check-0": "stale", "check-1": "pending"})
         self.assertEqual(Sessions(self.store).get(self.session)["retries"], 0)

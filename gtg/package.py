@@ -11,6 +11,7 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import tempfile
 import re
 
 from .inspection import open_regular
@@ -18,6 +19,8 @@ from .platforms import EVENTS, MAX_RULE_BYTES, MAX_RULE_CHARACTERS, NAME, PLATFO
 from .spec import sensitive
 
 MANIFEST = "gtg-manifest.json"
+# 큰 빌드·시험 출력 줄이기와 수정 뒤 실행 알림이 받는 도구입니다.
+TOOL_MATCHER = "run_command|write_file|edit_file"
 # 보이지 않는 문자로 지시를 숨기는 스킬 공격이 보고됐습니다. 배포하는 지시문에서 거부합니다.
 INVISIBLE = re.compile(
     "[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u180e"
@@ -92,10 +95,13 @@ def build(source: Path, target: Path, installed: Path, platform: str) -> dict:
     if antigravity(platform):
         (target / "rules").mkdir()
         (target / "rules/AGENTS.md").write_bytes(rules)
+        copy_source(source, "profile/subagents", target / "agents")
         (target / "plugin.json").write_text(json.dumps(
-            {"$schema": "https://antigravity.google/schemas/v1/plugin.json", "name": NAME,
+            {"$schema": "https://antigravity.google/schemas/v1/plugin.json", "name": NAME, "version": version,
              "description": "자연어 요청을 등록된 완료 조건과 실제 실행 증거로 잇는 로컬 하네스입니다."}) + "\n")
         hooks = {"gtg-context": {"PreInvocation": [{"type": "command", "command": command + "PreInvocation", "timeout": 5}]},
+                 "gtg-tools": {"PostToolUse": [{"matcher": TOOL_MATCHER, "hooks": [
+                     {"type": "command", "command": command + "PostToolUse", "timeout": 5}]}]},
                  "gtg-completion": {"Stop": [{"type": "command", "command": command + "Stop", "timeout": 5}]}}
         hook_file = target / "hooks.json"
     else:
@@ -115,36 +121,51 @@ def build(source: Path, target: Path, installed: Path, platform: str) -> dict:
     return manifest
 
 
+def antigravity_entries(hooks: dict, events: set) -> list:
+    """이름 붙은 훅 묶음에서 (이벤트, 핸들러)를 꺼냅니다."""
+    entries = []
+    for named in hooks.values():
+        if not isinstance(named, dict) or named.get("enabled", True) is not True or set(named) - events - {"enabled"}:
+            raise ValueError("필수 훅이 비활성화됐거나 형식이 올바르지 않습니다.")
+        for event, handlers in named.items():
+            if event == "enabled":
+                continue
+            if not isinstance(handlers, list):
+                raise ValueError("훅 핸들러는 배열이어야 합니다.")
+            if event == "PostToolUse":
+                # 도구 이벤트만 matcher와 핸들러 묶음을 씁니다.
+                if any(not isinstance(group, dict) or set(group) != {"matcher", "hooks"}
+                       or group["matcher"] != TOOL_MATCHER or not isinstance(group["hooks"], list)
+                       for group in handlers):
+                    raise ValueError("도구 훅 묶음 형식이 올바르지 않습니다.")
+                handlers = [handler for group in handlers for handler in group["hooks"]]
+            entries.extend((event, handler) for handler in handlers)
+    return entries
+
+
+def extension_entries(hooks: dict) -> list:
+    """Gemini CLI 확장 형식에서 (이벤트, 핸들러)를 꺼냅니다."""
+    if set(hooks) != {"hooks"} or not isinstance(hooks["hooks"], dict):
+        raise ValueError("확장 훅 형식이 올바르지 않습니다.")
+    entries = []
+    for event, groups in hooks["hooks"].items():
+        if not isinstance(groups, list):
+            raise ValueError("훅 그룹은 배열이어야 합니다.")
+        for group in groups:
+            if not isinstance(group, dict) or set(group) != {"hooks"} or not isinstance(group["hooks"], list):
+                raise ValueError("필수 훅 그룹 형식이 올바르지 않습니다.")
+            entries.extend((event, handler) for handler in group["hooks"])
+    return entries
+
+
 def validated_hooks(hooks: dict, platform: str, installed: Path) -> list:
-    """GTG가 생성하는 두 필수 훅의 구조와 실행 인자를 검사합니다."""
+    """GTG가 생성하는 필수 훅의 구조와 실행 인자를 검사합니다."""
     required = {name: set(events) for name, events in EVENTS.items()}
     if platform not in required or not isinstance(hooks, dict):
         raise ValueError("패키지 훅 형식이 올바르지 않습니다.")
-    entries = []
-    if antigravity(platform):
-        for named in hooks.values():
-            if (not isinstance(named, dict) or named.get("enabled", True) is not True
-                    or set(named) - required[platform] - {"enabled"}):
-                raise ValueError("필수 훅이 비활성화됐거나 형식이 올바르지 않습니다.")
-            for event, handlers in named.items():
-                if event == "enabled":
-                    continue
-                if not isinstance(handlers, list):
-                    raise ValueError("훅 핸들러는 배열이어야 합니다.")
-                entries.extend((event, handler) for handler in handlers)
-    else:
-        if set(hooks) != {"hooks"} or not isinstance(hooks["hooks"], dict):
-            raise ValueError("확장 훅 형식이 올바르지 않습니다.")
-        for event, groups in hooks["hooks"].items():
-            if not isinstance(groups, list):
-                raise ValueError("훅 그룹은 배열이어야 합니다.")
-            for group in groups:
-                if (not isinstance(group, dict) or set(group) != {"hooks"}
-                        or not isinstance(group["hooks"], list)):
-                    raise ValueError("필수 훅 그룹 형식이 올바르지 않습니다.")
-                entries.extend((event, handler) for handler in group["hooks"])
-    if len(entries) != 2 or {event for event, _ in entries} != required[platform]:
-        raise ValueError("필수 컨텍스트·완료 훅이 누락되거나 중복됐습니다.")
+    entries = antigravity_entries(hooks, required[platform]) if antigravity(platform) else extension_entries(hooks)
+    if len(entries) != len(required[platform]) or {event for event, _ in entries} != required[platform]:
+        raise ValueError("필수 훅이 누락되거나 중복됐습니다.")
     result = []
     for event, handler in entries:
         if (not isinstance(handler, dict) or handler.get("type") != "command"
@@ -198,6 +219,10 @@ def check_contents(target: Path, manifest: dict) -> dict:
 
 
 def hook_payload(platform: str, event: str, target: Path) -> dict:
+    if event == "PostToolUse":
+        # 작은 출력은 그대로 두어야 합니다.
+        return {"conversationId": "package-check", "workspacePaths": [str(target)], "stepIdx": 0,
+                "toolCall": {"name": "run_command", "args": {"CommandLine": "pytest"}}, "result": "ok"}
     if antigravity(platform):
         return {"conversationId": "package-check", "workspacePaths": [str(target)], "invocationNum": 0,
                 "executionNum": 0, "fullyIdle": True, "terminationReason": "model_stop"}
@@ -209,9 +234,11 @@ def run_hook(target: Path, platform: str, event: str, argv: list, timeout: float
     # 설치 전에는 동일한 진입점을 staging 경로에서 실행합니다.
     argv[1] = str(target / "run.py")
     try:
-        process = subprocess.run(argv, input=json.dumps(hook_payload(platform, event, target)), text=True,
-                                 capture_output=True, timeout=timeout,
-                                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        # 같은 안내는 대화에 한 번만 넣으므로, 확인할 때마다 빈 기록에서 시작합니다.
+        with tempfile.TemporaryDirectory() as cache:
+            process = subprocess.run(argv, input=json.dumps(hook_payload(platform, event, target)), text=True,
+                                     capture_output=True, timeout=timeout,
+                                     env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": cache})
     except subprocess.TimeoutExpired as error:
         raise ValueError("패키지 훅이 시간 제한 안에 끝나지 않았습니다.") from error
     if process.returncode or process.stderr.strip():
@@ -221,8 +248,11 @@ def run_hook(target: Path, platform: str, event: str, argv: list, timeout: float
         raise ValueError("훅 출력이 JSON 객체가 아닙니다.")
     if event == "Stop" and output.get("decision") != "stop":
         raise ValueError("작업 없는 종료 훅이 종료를 허용하지 않습니다.")
-    if event == "PreInvocation" and not output.get("injectSteps"):
+    if event == "PreInvocation" and not any(isinstance(step, dict) and step.get("systemMessage", {}).get("systemMessage")
+                                            for step in output.get("injectSteps") or []):
         raise ValueError("첫 호출의 세션 정보가 없습니다.")
+    if event == "PostToolUse" and output:
+        raise ValueError("도구 훅이 작은 출력을 바꿨습니다.")
     if event == "BeforeAgent" and not output.get("hookSpecificOutput", {}).get("additionalContext"):
         raise ValueError("첫 요청의 세션 정보가 없습니다.")
 

@@ -8,6 +8,8 @@ import tempfile
 import unittest
 
 from gtg.install import install
+from gtg.store import Store
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class HookResilienceTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name).resolve()
@@ -50,8 +53,10 @@ class HookResilienceTests(unittest.TestCase):
 
     def test_unreadable_state_is_announced_instead_of_staying_silent(self):
         self.corrupt()
-        result = self.call("PreInvocation", self.payload(invocationNum=1))
-        message = result["injectSteps"][0]["ephemeralMessage"]
+        self.assertEqual(self.call("PreInvocation", self.payload(invocationNum=1)), {},
+                         "같은 턴에 같은 오류 안내를 쌓지 않습니다.")
+        result = self.call("PreInvocation", self.payload(invocationNum=0))
+        message = result["injectSteps"][0]["systemMessage"]["systemMessage"]
         self.assertIn("GTG", message)
         self.assertLess(len(message), 400, "오류 안내는 짧아야 합니다.")
         self.assertNotIn("resilience", message, "세션 식별자나 원문 입력을 담지 않습니다.")
@@ -61,10 +66,11 @@ class HookResilienceTests(unittest.TestCase):
                          "등록된 작업이 없는 것은 오류가 아닙니다.")
 
     def test_unexpected_internal_failure_still_emits_json(self):
+        Store(self.workspace / ".gtg/state.sqlite3").close()
         broken = Path(self.runner).parent / "gtg/discovery.py"
         broken.write_text("def saved_tasks(*args, **kwargs):\n    raise RuntimeError('내부 결함')\n")
-        result = self.call("PreInvocation", self.payload(invocationNum=1))
-        self.assertIsInstance(result, dict)
+        result = self.call("PreInvocation", self.payload(invocationNum=0))
+        self.assertIn("읽지 못했습니다", result["injectSteps"][0]["systemMessage"]["systemMessage"])
 
 
 if __name__ == "__main__":

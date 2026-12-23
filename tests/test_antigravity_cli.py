@@ -12,6 +12,7 @@ from gtg.hooks import handle
 from gtg.install import destination, detected, hosts_for, install
 from gtg.package import build, verify
 from gtg.sessions import key
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class AntigravityCliPackageTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name).resolve() / "한글 공백 프로젝트"
@@ -58,22 +60,23 @@ class AntigravityCliPackageTests(unittest.TestCase):
         report = install(ROOT, self.root, "antigravity", "global")
         self.assertIsNone(report["host_registration"])
 
-    def test_package_uses_plugin_layout_and_executes_both_hooks(self):
+    def test_package_uses_plugin_layout_and_executes_every_hook(self):
         stage = self.root / "stage"
         build(ROOT, stage, stage, "antigravity-cli")
         self.assertEqual(json.loads((stage / "plugin.json").read_text())["name"], "geminitogenius")
         self.assertTrue((stage / "rules/AGENTS.md").exists())
         self.assertTrue((stage / "skills/gtg-build/SKILL.md").exists())
         hooks = json.loads((stage / "hooks.json").read_text())
-        self.assertEqual(set(hooks), {"gtg-context", "gtg-completion"})
+        self.assertEqual(set(hooks), {"gtg-context", "gtg-completion", "gtg-tools"})
+        self.assertEqual(hooks["gtg-tools"]["PostToolUse"][0]["matcher"], "run_command|write_file|edit_file")
         self.assertEqual(hooks["gtg-context"]["PreInvocation"][0]["timeout"], 5)
         self.assertIn("hook antigravity-cli PreInvocation", hooks["gtg-context"]["PreInvocation"][0]["command"])
-        self.assertEqual(verify(stage)["hooks_executed"], 2)
+        self.assertEqual(verify(stage)["hooks_executed"], 3)
 
     def test_install_is_independent_from_the_desktop_plugin(self):
         desktop = install(ROOT, self.root, "antigravity", "global")
         cli = install(ROOT, self.root, "antigravity-cli", "global")
-        self.assertEqual(cli["hooks_executed"], 2)
+        self.assertEqual(cli["hooks_executed"], 3)
         self.assertNotEqual(cli["target"], desktop["target"])
         self.assertEqual(Path(cli["target"]), self.root / ".gemini/antigravity-cli/plugins/geminitogenius")
         self.assertTrue(verify(Path(desktop["target"]))["ok"])
@@ -83,7 +86,7 @@ class AntigravityCliPackageTests(unittest.TestCase):
     def test_hook_events_use_the_shared_antigravity_contract(self):
         payload = {"conversationId": "cli-session", "workspacePaths": [str(self.root)], "invocationNum": 0}
         first = handle("antigravity-cli", "PreInvocation", payload)
-        self.assertTrue(first["injectSteps"][0]["ephemeralMessage"])
+        self.assertTrue(first["injectSteps"][0]["systemMessage"]["systemMessage"])
         stop = handle("antigravity-cli", "Stop",
                       {**payload, "executionNum": 0, "fullyIdle": True, "terminationReason": "model_stop"})
         self.assertEqual(stop, {"decision": "stop"})
@@ -125,7 +128,7 @@ class HostDetectionTests(unittest.TestCase):
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         report = json.loads(installed.stdout)
         self.assertEqual([item["platform"] for item in report["hosts"]], ["antigravity", "antigravity-cli"])
-        self.assertTrue(all(item["hooks_executed"] == 2 for item in report["hosts"]))
+        self.assertTrue(all(item["hooks_executed"] == 3 for item in report["hosts"]))
         checked = subprocess.run(command + ["doctor"] + home, capture_output=True, text=True)
         self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
         self.assertEqual(len(json.loads(checked.stdout)["hosts"]), 2)

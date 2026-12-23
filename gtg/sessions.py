@@ -2,29 +2,22 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
-import re
 
 from .store import Store
-from .platforms import PLATFORMS
+from .platforms import session_key as key
 from .runner import status
 from .spec import DEFAULT_RESUMES, MAX_RESUMES, validate
-
-
-def key(platform: str, session_id: str) -> str:
-    if platform not in PLATFORMS:
-        raise ValueError("지원하지 않는 호스트입니다.")
-    if not isinstance(session_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", session_id):
-        raise ValueError("호스트 세션 식별자가 올바르지 않습니다.")
-    return hashlib.sha256(f"{platform}:{session_id}".encode()).hexdigest()
 
 
 class Sessions:
     def __init__(self, store: Store):
         self.store = store
         self.db = store.connection
+        # 훅은 모델 호출마다 실행될 수 있습니다. 구조가 이미 맞으면 쓰기 잠금을 잡지 않습니다.
+        if {"last_stop", "turn_open"} <= self._columns():
+            return
         self.db.execute("""CREATE TABLE IF NOT EXISTS sessions (
             key TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id),
             paused INTEGER NOT NULL DEFAULT 0, retries INTEGER NOT NULL DEFAULT 0,
@@ -33,11 +26,14 @@ class Sessions:
         self.db.commit()
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
-            columns = {row[1] for row in self.db.execute("PRAGMA table_info(sessions)")}
+            columns = self._columns()
             if "last_stop" not in columns:
                 self.db.execute("ALTER TABLE sessions ADD COLUMN last_stop TEXT")
             if "turn_open" not in columns:
                 self.db.execute("ALTER TABLE sessions ADD COLUMN turn_open INTEGER")
+
+    def _columns(self) -> set:
+        return {row[1] for row in self.db.execute("PRAGMA table_info(sessions)")}
 
     def start(self, session_key: str, workspace: Path, spec: dict) -> str:
         spec = validate(spec)
@@ -124,8 +120,13 @@ class Sessions:
                 raise ValueError("연결된 작업이 없습니다.")
 
     def observe_start(self, session_key: str):
+        """새 턴이 시작되면 중복 종료 판정의 기준도 비웁니다.
+
+        Antigravity의 executionNum은 턴마다 0부터 다시 세므로, 남겨 두면 다음 턴의 첫 종료가
+        지난 턴의 것과 겹쳐 검증 없이 통과합니다. 재개 횟수는 그대로 누적합니다.
+        """
         with self.db:
-            self.db.execute("UPDATE sessions SET turn_open=1 WHERE key=?", (session_key,))
+            self.db.execute("UPDATE sessions SET turn_open=1, last_event=NULL WHERE key=?", (session_key,))
 
     def pause(self, session_key: str, reason: str):
         if not reason.strip():

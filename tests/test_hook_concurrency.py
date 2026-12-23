@@ -9,6 +9,7 @@ import time
 import unittest
 
 from gtg.install import install
+from isolated_cache import isolate_cache
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class HookConcurrencyTests(unittest.TestCase):
     def setUp(self):
+        isolate_cache(self)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.workspace = Path(self.temp.name).resolve()
@@ -101,9 +103,9 @@ class HookConcurrencyTests(unittest.TestCase):
         try:
             time.sleep(1.0)
             process, body = self.fire("PreInvocation", json.dumps(
-                {"conversationId": "concurrent", "workspacePaths": [str(self.workspace)], "invocationNum": 1}))
+                {"conversationId": "concurrent", "workspacePaths": [str(self.workspace)], "invocationNum": 0}))
             out, _ = process.communicate(body)
-            message = json.loads(out)["injectSteps"][0]["ephemeralMessage"]
+            message = json.loads(out)["injectSteps"][0]["systemMessage"]["systemMessage"]
             self.assertIn("running", message)
         finally:
             verify.kill()

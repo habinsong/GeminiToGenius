@@ -12,6 +12,7 @@ import time
 
 from .coverage import collector, executed_watch
 from .spec import fingerprint
+from .output import bound, compact, open_log
 from .store import Store
 from .checkpoints import latest as latest_checkpoint
 from .code_contract import dependencies, summarize as summarize_code_contract
@@ -72,6 +73,7 @@ def execute(store: Store, task_id: str, check_id: str) -> dict:
     run_id = store.begin(task_id, check_id)
     started = time.monotonic()
     process = None
+    log = None
     result = {"status": "error", "returncode": None, "before": before, "after": None,
               "coverage_observed": False, "executed_watch": None, "unexecuted_watch": None,
               "unobservable_watch": None}
@@ -86,12 +88,16 @@ def execute(store: Store, task_id: str, check_id: str) -> dict:
             prior = store.latest(task_id)
             result["prerequisite_runs"] = {name: prior[name]["run_id"] for name in prerequisites}
         with collector() as session:
-            # 출력은 호스트에 바로 전달하며 상태 DB에 원문을 보관하지 않습니다.
-            process = subprocess.Popen(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
-                                       stdout=sys.stderr, stderr=sys.stderr, env=session.environment(),
-                                       start_new_session=os.name == "posix",
-                                       # 실행 잠금을 물려줍니다. 소유자가 죽어도 검사가 살아 있으면 드러납니다.
-                                       pass_fds=store.inherited(run_id))
+            # 상태 DB에는 원문을 두지 않습니다. 검사별 마지막 출력만 비공개 로그에 남깁니다.
+            descriptor, log = open_log(store.path.parent / "logs", f"{task_id}-{check_id}")
+            try:
+                process = subprocess.Popen(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
+                                           stdout=descriptor, stderr=descriptor, env=session.environment(),
+                                           start_new_session=os.name == "posix",
+                                           # 실행 잠금을 물려줍니다. 소유자가 죽어도 검사가 살아 있으면 드러납니다.
+                                           pass_fds=store.inherited(run_id))
+            finally:
+                os.close(descriptor)
             store.attach_process(run_id, process.pid)
             try:
                 code = process.wait(timeout=check.get("timeout_seconds", 120))
@@ -123,7 +129,22 @@ def execute(store: Store, task_id: str, check_id: str) -> dict:
             terminate(process)
         result["duration_seconds"] = round(time.monotonic() - started, 6)
         store.finish(run_id, result)
+        if log is not None:
+            show(check_id, result, log)
     return result
+
+
+def show(check_id: str, result: dict, log: Path):
+    """호스트에는 판단에 필요한 부분만 보내고 전체 로그 위치를 알립니다."""
+    try:
+        text = compact(bound(log), result["status"] == "passed")
+    except OSError:
+        return
+    result["log"] = str(log)
+    print(f"[{check_id}] {result['status']} (종료 코드 {result['returncode']})", file=sys.stderr)
+    if text:
+        print(text, file=sys.stderr)
+    print(f"전체 출력: {log}", file=sys.stderr, flush=True)
 
 
 def status(store: Store, task_id: str) -> dict:
