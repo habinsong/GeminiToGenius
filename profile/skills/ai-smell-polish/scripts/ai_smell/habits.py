@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import re
 import statistics
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -49,6 +50,22 @@ def _mk(rid: str, cat: str, grade: str, start: int, end: int, w: float, genre: s
 
 def _body(masked: str, paras: Sequence[Span]) -> List[Span]:
     return [p for p in paras if not masked[p[0]:p[1]].lstrip().startswith(SKIP + ("- ", "* ", "+ ", "1. ", "2. "))]
+
+
+def _count_in(sents: Sequence[Span], start: int, end: int) -> int:
+    """start 이상 end 미만에서 시작하는 문장 수. 문장은 시작 위치 순이라 문단마다 전부 훑지 않는다."""
+    return bisect.bisect_left(sents, (end,)) - bisect.bisect_left(sents, (start,))
+
+
+def _starting_in(sents: Sequence[Span], paras: Sequence[Span]) -> List[Span]:
+    """paras 가운데 한 문단 안에서 시작하는 문장. 문단은 순서대로이고 겹치지 않는다."""
+    starts = [p[0] for p in paras]
+    out = []
+    for span in sents:
+        i = bisect.bisect_right(starts, span[0]) - 1
+        if i >= 0 and span[0] < paras[i][1]:
+            out.append(span)
+    return out
 
 
 def label_colon(masked: str, genre: str) -> List[Finding]:
@@ -109,7 +126,7 @@ def synonym_cycling(masked: str, sents: Sequence[Span], paras: Sequence[Span], g
     out: List[Finding] = []
     for ps, pe in _body(masked, paras):
         seg = masked[ps:pe]
-        if len([1 for s in sents if ps <= s[0] < pe]) < 4:
+        if _count_in(sents, ps, pe) < 4:
             continue
         ko = bool(re.search(r"[가-힣]", seg))
         for group in (SYN_KO if ko else SYN_EN):
@@ -142,7 +159,7 @@ def word_echo(masked: str, sents: Sequence[Span], paras: Sequence[Span], genre: 
     out: List[Finding] = []
     for ps, pe in _body(masked, paras):
         seg = masked[ps:pe]
-        if len([1 for s in sents if ps <= s[0] < pe]) < 3 or not re.search(r"[가-힣]", seg):
+        if _count_in(sents, ps, pe) < 3 or not re.search(r"[가-힣]", seg):
             continue
         seen: Dict[str, List[int]] = {}
         for m in re.finditer(r"[가-힣]{2,}", seg):
@@ -198,8 +215,8 @@ def self_reference(masked: str, genre: str) -> List[Finding]:
 
 def rhythm_band(masked: str, sents: Sequence[Span], paras: Sequence[Span], genre: str) -> List[Finding]:
     """문장 길이가 한 구간에 몰려 있다. 위키백과(2026)는 최근 출력이 8~20낱말 한도에 붙는다고 적는다."""
-    body = _body(masked, paras)
-    texts = [re.sub(r"\x00+", "X", masked[a:b]) for a, b in sents if any(p[0] <= a < p[1] for p in body)]
+    inside_body = _starting_in(sents, _body(masked, paras))
+    texts = [re.sub(r"\x00+", "X", masked[a:b]) for a, b in inside_body]
     if len(texts) < 10:
         return []
     lang = linkers.detect(" ".join(texts))
@@ -212,7 +229,7 @@ def rhythm_band(masked: str, sents: Sequence[Span], paras: Sequence[Span], genre
     cv = statistics.pstdev(lens) / mean if mean else 1.0
     if inside < 0.9 or cv > 0.3:
         return []
-    first = next(a for a, b in sents if any(p[0] <= a < p[1] for p in body))
+    first = inside_body[0][0]
     return [_mk("any.rhythm.band-lock", "rhythm", "C", first, first, 0.4, genre,
                 f"문장 {len(lens)}개 중 {inside:.0%}가 {lo}~{hi}{'어절' if lang == 'ko' else '낱말'} 구간에 있고 편차가 작다(변동계수 {cv:.2f}).",
                 sugg="쪼개거나 붙여서 길이를 맞추지 않는다. 한 문장으로 끝낼 것은 짧게, 이어질 것은 한 문장으로 합친다.",
@@ -261,11 +278,10 @@ def headings(masked: str, genre: str) -> List[Finding]:
 
 def doc_register(masked: str, sents: Sequence[Span], paras: Sequence[Span], genre: str) -> List[Finding]:
     """문서 전체에서 합니다체와 평어가 섞였다(문단 안 혼용은 ko.register.mixed가 찾는다)."""
-    body = _body(masked, paras)
     elig = []
-    for a, b in sents:
+    for a, b in _starting_in(sents, _body(masked, paras)):
         seg = masked[a:b]
-        if not any(p[0] <= a < p[1] for p in body) or re.search(r"[\"“”「」]", seg) or "|" in seg \
+        if re.search(r"[\"“”「」]", seg) or "|" in seg \
                 or len(re.findall(r"[가-힣]", seg)) < 6:
             continue
         k = _register(seg)

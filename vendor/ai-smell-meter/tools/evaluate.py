@@ -80,7 +80,7 @@ def summarize(results, min_n, group="genre"):
     cats = collections.defaultdict(lambda: {"human": [], "ai": []})
     for r in results:
         if r["lang"] in ("ko", "en"):
-            for c in set(k for x in results[:0] for k in x) | set(r["cats"]) | set(CATS_ALL):
+            for c in set(r["cats"]) | set(CATS_ALL):
                 cats[(r["lang"], c)][r["label"]].append(r["cats"].get(c, 0.0))
     out["categories"] = {}
     for (lang, c), v in sorted(cats.items()):

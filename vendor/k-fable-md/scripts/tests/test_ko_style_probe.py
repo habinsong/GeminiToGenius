@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -121,6 +122,20 @@ class CliTest(unittest.TestCase):
             r = self.run_cli(str(p))
             self.assertEqual(r.returncode, 0)
             self.assertIn("문장수: 2", r.stdout)
+
+
+class RuntimeTest(unittest.TestCase):
+    def test_long_unbroken_or_blank_input_stays_fast(self):
+        # 붙여 쓴 긴 줄, 빈 줄만 이어지는 글, 한글 앞의 긴 비한글에서 제곱으로 느려졌습니다.
+        for text in ("이것" * 8000, "\n" * 16000, "a" * 16000 + "가", "   \n" * 4000):
+            start = time.perf_counter()
+            kp.measure(text)
+            took = time.perf_counter() - start
+            self.assertLess(took, 1.0, f"{text[:8]!r} 반복 {len(text)}자에 {took:.2f}초")
+
+    def test_markers_after_blank_lines_are_removed_as_before(self):
+        self.assertEqual(kp.clean("가\n\n\n## 나\n- 다"), "가\n나\n다")
+        self.assertEqual(kp.core("끝났다!!) "), "끝났다")
 
 
 if __name__ == "__main__":

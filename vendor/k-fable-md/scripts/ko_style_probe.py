@@ -18,7 +18,8 @@ from pathlib import Path
 
 MAX_BYTES = 2_000_000
 FENCE = re.compile(r"```.*?```", re.S)
-MD_PREFIX = re.compile(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s?)", re.M)
+# 빈 줄이 이어지면 첫 줄에서만 `\\s*`로 훑는다. 줄마다 다시 훑으면 제곱으로 느려진다.
+MD_PREFIX = re.compile(r"^(?:(?<!\s\n)\s*|[ \t]*)(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s?)", re.M)
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿]")
 SENT_SPLIT = re.compile(r"(?<=[.!?…。])[\"'”’)\]]*\s+|\n+")
 CONNECTORS = ("또한", "따라서", "즉", "나아가", "게다가")
@@ -47,7 +48,7 @@ TRANSLATIONESE = [
     ("할 수 있/없", re.compile(r"할\s*수\s*(?:있|없)")),
 ]
 INVERSION = [
-    ("분열문 후보('~것은')", re.compile(r"[가-힣]+\s*것은\s")),
+    ("분열문 후보('~것은')", re.compile(r"[가-힣]{1,30}\s*것은\s")),
     ("강조 도입('핵심은' 등)", re.compile(r"(?:핵심은|관건은|문제는|중요한\s*점은|결론은)\s")),
     ("서술어 뒤 후치('했다, 조용히.')", re.compile(r"(?:다|요|어|야|지)\s*,\s*[가-힣]{1,5}[.!?]\s*$", re.M)),
 ]
@@ -63,7 +64,11 @@ def sentences(text):
 
 
 def core(s):
-    return re.sub(r"[^가-힣]+$", "", s)
+    """끝의 한글 아닌 글자를 뗀다. 정규식 `[^가-힣]+$`는 긴 줄에서 제곱으로 느려진다."""
+    end = len(s)
+    while end and not "가" <= s[end - 1] <= "힣":
+        end -= 1
+    return s[:end]
 
 
 def register(s):
@@ -160,8 +165,8 @@ def measure(raw):
     out["말투"]["존대와 평어가 섞인 문단"] = mixed
     out["서식 신호"] = {
         "이모지": len(EMOJI.findall(raw)), "줄표(—–―)": len(re.findall(r"[—–―]", raw)),
-        "굵은 글씨 쌍": raw.count("**") // 2, "제목 줄": len(re.findall(r"^\s*#{1,6}\s", raw, re.M)),
-        "불릿/번호 줄": len(re.findall(r"^\s*(?:[-*+]|\d+[.)])\s", raw, re.M)),
+        "굵은 글씨 쌍": raw.count("**") // 2, "제목 줄": len(re.findall(r"^[ \t]*#{1,6}\s", raw, re.M)),
+        "불릿/번호 줄": len(re.findall(r"^[ \t]*(?:[-*+]|\d+[.)])\s", raw, re.M)),
         "곡선 따옴표": len(re.findall(r"[“”‘’]", raw)), "물결표(~)": raw.count("~"),
     }
     return out

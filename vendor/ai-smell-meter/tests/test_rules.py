@@ -7,6 +7,7 @@ import _path  # noqa: F401
 from ai_smell.detect import analyze
 from ai_smell.model import CATEGORIES, GRADES, TIER_RANK
 from ai_smell.rules import load_rules
+from ai_smell.textutil import protected_spans
 
 # (규칙 id, 걸려야 하는 글, 걸리면 안 되는 글)
 CASES = [
@@ -169,6 +170,21 @@ class PatternRuntime(unittest.TestCase):
                     pass
                 took = time.perf_counter() - start
                 self.assertLess(took, 0.5, f"{rule.id}: {unit!r} 반복 1,000자에 {took:.2f}초")
+
+
+class EngineRuntime(unittest.TestCase):
+    def test_whole_analysis_stays_fast_on_shapes_that_were_quadratic(self):
+        # 문단마다 모든 문장을 훑거나, 닫히지 않은 표시를 끝까지 훑던 입력입니다.
+        for unit in ("a\n\n", "[a](", "](a", "<a ", "<a", "<!-- "):
+            text = (unit * (16_000 // len(unit) + 1))[:16_000]
+            start = time.perf_counter()
+            analyze(text)
+            took = time.perf_counter() - start
+            self.assertLess(took, 1.5, f"{unit!r} 반복 16,000자에 {took:.2f}초")
+
+    def test_unclosed_and_closed_comments_are_protected_as_before(self):
+        spans = protected_spans("가 <!-- 나 --> 다 <!-- 라")
+        self.assertEqual(list(spans), [(2, 12)])
 
 
 if __name__ == "__main__":

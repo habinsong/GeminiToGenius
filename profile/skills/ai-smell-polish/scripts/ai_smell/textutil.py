@@ -21,12 +21,11 @@ EMOJI = re.compile(EMOJI_CLASS)
 _PROTECT = [
     re.compile(r"\A---\n.*?\n---[ \t]*(?:\n|\Z)", re.S),                # 앞머리(front matter)
     re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*\1[ \t]*$|\Z)", re.S | re.M),  # 코드 울타리
-    re.compile(r"<!--.*?-->", re.S),
     re.compile(r"`[^`\n]+`"),
     re.compile(r"https?://[^\s<>\"')\]]+"),
-    re.compile(r"(?<=\]\()[^)\s]+(?=\))"),
+    re.compile(r"(?<=\]\()(?:(?!\]\()[^)\s])+(?=\))"),                     # 다음 링크에서 멈춰 닫히지 않아도 선형
     re.compile(r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+"),   # 길이를 묶고 낱말 중간에서 시작하지 않는다(긴 글자 줄에서 제곱으로 느려졌다)
-    re.compile(r"<[A-Za-z/][^>\n]*>"),
+    re.compile(r"<[A-Za-z/][^>\n]{0,4000}>"),                               # 상한이 없으면 닫히지 않은 꺾쇠에서 제곱으로 느려진다
     re.compile(r"\$\$.*?\$\$", re.S),
     re.compile(r"^>.*$", re.M),                                        # 인용 블록
 ]
@@ -62,6 +61,15 @@ def protected_spans(text: str, extra_quotes: bool = False) -> List[Tuple[int, in
     spans: List[Tuple[int, int]] = []
     for rx in _PROTECT:
         spans.extend(m.span() for m in rx.finditer(text))
+    pos = 0
+    while True:
+        # HTML 주석. 정규식 `<!--.*?-->`는 닫히지 않은 여는 표시마다 끝까지 훑어 제곱으로 느려진다.
+        s = text.find("<!--", pos)
+        e = text.find("-->", s + 4) if s >= 0 else -1
+        if e < 0:
+            break
+        pos = e + 3
+        spans.append((s, pos))
     pos = 0
     while True:
         s = text.find(IGNORE_START, pos)
