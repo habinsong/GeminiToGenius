@@ -1,4 +1,6 @@
 """규칙 데이터의 무결성과, 규칙마다 맞는 문장 하나와 안 맞는 문장 하나."""
+import re
+import time
 import unittest
 
 import _path  # noqa: F401
@@ -153,6 +155,20 @@ class MinCountAndCluster(unittest.TestCase):
         self.assertTrue(info)
         self.assertTrue(all(f.weight == 0 for f in info))
         self.assertEqual(set(a.categories) - {"cohesion"}, set())     # 이 짧은 예문의 끊김은 따로 센다
+
+
+class PatternRuntime(unittest.TestCase):
+    def test_no_rule_backtracks_on_unbroken_repeats_of_its_own_words(self):
+        # 띄어쓰기 없이 낱말이 반복되면 중첩 반복 패턴이 지수적으로 되돌아갑니다.
+        for rule in load_rules():
+            words = re.findall(r"[A-Za-z]{2,}|[가-힣]+", rule.pattern.pattern)[:8]
+            for unit in [*words, "a ", "이", "\u201c"]:
+                text = (unit * (1000 // len(unit) + 1))[:1000] + " !"
+                start = time.perf_counter()
+                for _ in rule.pattern.finditer(text):
+                    pass
+                took = time.perf_counter() - start
+                self.assertLess(took, 0.5, f"{rule.id}: {unit!r} 반복 1,000자에 {took:.2f}초")
 
 
 if __name__ == "__main__":

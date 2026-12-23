@@ -52,7 +52,7 @@ RULES = [
       r"|\bmy (?:knowledge|training) (?:cutoff|data) (?:is|ends)\b",
       "Knowledge-cutoff disclaimer.", sugg="Replace with a dated source or delete."),
     R("en.residue.generated-note", "en", "residue", "A",
-      r"^[ \t]*(?:note|disclaimer)?:?[ \t]*this (?:response|text|content|article|essay) was "
+      r"^[ \t]*(?:(?:note|disclaimer)(?::?[ \t]*)?|:[ \t]*)?this (?:response|text|content|article|essay) was "
       r"(?:generated|written|created|produced) (?:by|with|using) (?:an? )?(?:ai|chatgpt|gpt|claude|gemini|"
       r"a language model)[^\n]*\n?",
       "Self-label line.", tier="standard", repl=""),

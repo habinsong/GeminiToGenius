@@ -129,6 +129,6 @@ def run(fmt: str = "text") -> int:
         sys.stdout.write(f"\nselftest {'통과' if not failed else '실패'}: {len(checks) - len(failed)}/{len(checks)}"
                          f" (ai-smell {VERSION})\n")
         if not failed:
-            sys.stdout.write("이 시험은 동작 확인용이다. 윤문 품질은 글을 읽어 판단하고, 한계는 docs/limits.md에 적혀 있다.\n")
+            sys.stdout.write("이 시험은 동작 확인용이다. 윤문 품질은 글을 읽어 판단하고, 한계는 references/limits.md에 적혀 있다.\n")
     return 0 if not failed else 1
 
