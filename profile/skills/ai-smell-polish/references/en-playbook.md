@@ -28,8 +28,9 @@
 | Lists of three | Keep only the count the meaning needs |
 | Stacked hedges ("could potentially") | One hedge, where the uncertainty is real |
 | Stacked transitions ("Moreover... Furthermore... Additionally...") | Thin out only the repeated ones. Keep a connective that changes the relation (contrast, cause). Where deleting would leave two sentences unlinked, swap it or pick up the previous noun |
-| Disconnected sentences (3+ short sentences in a row with no link; a paragraph that reads as a list) | **Do not split further.** Name the relation (addition, contrast, cause, sequence, restatement), then use a conjunction or conjunctive adverb, merge with a subordinate clause, or add a demonstrative or carried-over noun. Add nothing where no relation exists. Methods and tables: `references/cohesion-playbook.md` |
+| Disconnected sentences (3+ short sentences in a row with no link; a paragraph that reads as a list) | **Do not split further.** Name the relation (addition, contrast, cause, sequence, restatement), then use a conjunction or conjunctive adverb, merge with a subordinate clause, or add a demonstrative or carried-over noun. Add nothing where no relation exists. Do not bridge them with em dashes or semicolons instead. The engine joins only a pair whose second sentence starts with And, But or So (`--tier strong` also joins It/They runs). Methods and tables: `references/cohesion-playbook.md` |
 | Overused words (delve, tapestry, intricate, pivotal, showcase, underscore, ...) | Plain word or cut. A single occurrence is not evidence |
+| Closing disclaimers ("I haven't verified this", "Results may vary", "For reference only") | Delete. The engine removes forms that name no object. Leave the claim stated definitely |
 | Formatting tells (emoji bullets, bold lead-ins on every bullet, decorative headings, many em dashes) | Prose where prose fits; keep lists for real lists; commas or periods for dashes |
 | Wordy phrases ("in order to", "due to the fact that", "utilize") | "to", "because", "use" |
 | Inflation cliches ("adds depth to", "adds a touch of") | "deepens", "brings", or describe the concrete fact |

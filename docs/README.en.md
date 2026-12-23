@@ -8,7 +8,7 @@
 
 <p><a href="README.md">Documentation</a> · <a href="verification/README.md">Verification & Limits</a> · <a href="../CHANGELOG.md">Changelog</a></p>
 
-<p>GTG 3.3.3 supports Antigravity Desktop and IDE, Antigravity CLI and Gemini CLI. When a task takes more than one turn, the model writes down how it will check the result before it starts, runs those checks as real commands, and reports success only after they pass. The finished task comes with a certificate that lists the commands, their exit codes and fingerprints of the files they checked, so anyone with the workspace can replay it without a separate database.</p>
+<p>GTG 3.3.4 supports Antigravity Desktop and IDE, Antigravity CLI and Gemini CLI. When a task takes more than one turn, the model writes down how it will check the result before it starts, runs those checks as real commands, and reports success only after they pass. The finished task comes with a certificate that lists the commands, their exit codes and fingerprints of the files they checked, so anyone with the workspace can replay it without a separate database.</p>
 
 <p>You do not need slash commands or spec files. Ask the way you normally would.</p>
 
@@ -24,13 +24,13 @@
 | Honest gaps | Files that no check executed are listed, and when a runtime cannot be observed GTG says so instead of claiming full coverage. |
 | Resumable work | Goals, check results and notes survive restarts, and a new session can attach to an unfinished task. |
 | Structure check (3.1) | `structure` blocks empty function bodies, new TODO and FIXME comments, features piled into files over 400 lines and classes growing past 20 methods. It reports single-implementation abstractions, pass-through wrappers and new definitions nobody calls as review signals. |
-| Korean writing skills (3.2) | Three skills cover Korean text by register: `gtg-korean-academic` for papers and reports, `gtg-korean-everyday` for messages, mail and reviews, and `gtg-korean-literary` for fiction, essays and poems. `gtg-writing` covers everything else. The skill descriptions list rough requests such as "make it natural" or "remove the translation tone", so nobody has to type a skill name. Whether a host opens the right skill for a vague request has not been tested. |
-| Polish engine (3.3.3) | The `ai-smell-polish` skill measures Korean and English text with 485 rules and 22 analyzers, fixes only the items that do not change meaning, and checks that numbers, quotes, URLs and code survived. The score is a density of style patterns, not the probability that an AI wrote the text. |
+| Korean writing (3.2) | `gtg-writing` covers Korean and English writing, with separate Korean guides for papers and reports, everyday messages and reviews, and fiction, essays and poems that it reads only when that register applies. The skill description lists rough requests, so nobody has to type a skill name. Whether a host opens the right skill for a vague request has not been tested. |
+| Polish engine (3.3.4) | The `ai-smell-polish` skill measures Korean and English text with 502 rules and 23 analyzers, fixes only the items that do not change meaning, and checks that numbers, quotes, URLs and code survived. The score is a density of style patterns, not the probability that an AI wrote the text. |
 | Lessons (3.1) | When a check exposes a repository-specific mistake, such as a function name the model made up, the model can record a one-line lesson with a file or URL as evidence. The next session sees the latest five at the start of its first turn. |
 
-On Antigravity the hooks also keep the context small. An injected notice stays in the conversation, so it is sent once and again only when it changes. Large build or test output (over 4,000 characters when it passed, 10,000 when it failed) that the model runs itself is summarised before it enters the conversation, and the full text is kept in the conversation's artifact folder (App 2.38.0 and CLI 1.5.22 or later). After a code edit with nothing run, a one-line reminder is added at most four times per turn, and a read-only `gtg-reviewer` subagent ships with the plugin for changes that are hard to undo.
+On Antigravity the hooks also keep the context small. An injected notice stays in the conversation, so it is sent once and again only when it changes. Large build or test output (over 4,000 characters when it passed, 10,000 when it failed) that the model runs itself is summarised before it enters the conversation, and the full text is kept in the conversation's artifact folder (App 2.38.0 and CLI 1.5.22 or later). After a code edit with nothing run, or an edit that skips tests or removes assertions, a one-line reminder is added at most twice per turn, and a read-only `gtg-reviewer` subagent ships with the plugin for changes that are hard to undo.
 
-Hooks never call a model or start test suites on their own. Automatic resumption is capped at two retries by default so it does not burn your quota.
+Hooks never call a model or start test suites on their own. Automatic resumption happens only when the turn changed the task, stops when a resumed turn changes nothing, and is capped at two retries by default. A check that ran zero tests does not count as passed.
 
 ## Target models
 

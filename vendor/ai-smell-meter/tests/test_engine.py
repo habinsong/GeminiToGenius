@@ -319,10 +319,9 @@ class Polish(unittest.TestCase):
 
     def test_korean_ai_smell_fixes(self):
         cases = {
-            "이 작품은 서사에 깊이를 더한다.": "이 작품은 서사에 더 깊게 한다.",
+            "이 작품은 서사에 가치를 더한다.": "이 작품은 서사에 가치를 보탠다.",
             "팀원들의 행복 지수가 올라갔다.": "팀원들의 행복도가 올라갔다.",
             "밀도 있는 구성을 보여준다.": "짜임새 있는 구성을 보여준다.",
-            "우리 과제로 오류율을 잰다.": "우리 과제로 오류율을 비교한다.",
             "새로운 기술을 전파한다.": "새로운 기술을 전달한다.",
             "파일이 자동으로 생성된다.": "파일이 알아서 생성된다.",
             "두 모델을 짝지어 비교한다.": "두 모델을 맞추어 비교한다.",
@@ -331,7 +330,10 @@ class Polish(unittest.TestCase):
             "코드에 값을 박아 넣는다.": "코드에 값을 직접 넣는다.",
         }
         for src, want in cases.items():
-            self.assertEqual(polish(src, tier="standard").text, want, src)
+            self.assertEqual(polish(src, tier="strong").text, want, src)
+            self.assertEqual(polish(src, tier="standard").text, src, "뜻이 바뀔 수 있는 치환은 strong에서만 합니다.")
+        # '재다'는 측정 뜻이 분명하므로 기본 단계에서 바꿉니다
+        self.assertEqual(polish("우리 과제로 오류율을 잰다.").text, "우리 과제로 오류율을 측정한다.")
 
     def test_english_ai_smell_fixes(self):
         cases = {
@@ -346,9 +348,26 @@ class Polish(unittest.TestCase):
             "The key is hardcoded directly into the script.": "The key is written directly into the script.",
             "This discovery represents a paradigm shift.": "This discovery represents a major shift.",
             "The design seamlessly integrates with existing apps.": "The design integrates with existing apps.",
+            "They tried to unlock the hidden potential of the model.": "They tried to use the hidden potential of the model.",
         }
         for src, want in cases.items():
-            self.assertEqual(polish(src, tier="standard").text, want, src)
+            self.assertEqual(polish(src, tier="strong").text, want, src)
+            self.assertEqual(polish(src, tier="standard").text, src, "뜻이 바뀔 수 있는 치환은 strong에서만 합니다.")
+
+    def test_literal_senses_are_not_rewritten_at_any_tier(self):
+        """비유가 아닌 뜻까지 바꾸던 문장들입니다. 기본 단계는 손대지 않고 strong도 비문을 만들지 않습니다."""
+        kept_by_default = [
+            "The sensor is paired with the phone over Bluetooth.",
+            "The job automatically updates the cache every hour.",
+            "The client sends a signal that the server ignores.",
+            "We baked into the dough some nuts.",
+            "The World Happiness Index ranked Finland first.",
+            "두 사람이 쌍으로 일한다.",
+        ]
+        for text in kept_by_default:
+            self.assertEqual(polish(text, tier="standard").text, text)
+        for text in ("인구 밀도가 높은 지역이다.", "교통 신호가 된다.", "무선 신호를 감지한다.", "서사에 깊이를 더합니다."):
+            self.assertEqual(polish(text, tier="strong").text, text)
 
 
 if __name__ == "__main__":

@@ -12,14 +12,17 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 
 from .runner import group_alive, status, terminate
 from .spec import relative, sensitive
 from .store import Store
 from .code_contract import dependencies
+from .output import KEEP_BYTES
+from .vacuity import nothing_ran
 
-# 본문 필드가 늘어난 판입니다. 이전 판은 digest 계산이 달라 그대로 읽지 않습니다.
+# 본문 필드가 늘어난 버전입니다. 이전 버전은 digest 계산이 달라 그대로 읽지 않습니다.
 SCHEMA = 3
 BODY = ("schema_version", "task_id", "goal", "workspace", "verified", "checks",
         "unverified_scope", "coverage_complete", "unobservable_scope", "created")
@@ -82,7 +85,7 @@ def build(store: Store, task_id: str) -> dict:
 
 def validated(document: dict) -> list[dict]:
     if not isinstance(document, dict) or document.get("schema_version") != SCHEMA:
-        raise ValueError(f"schema_version {SCHEMA} 증명서가 필요합니다. 이전 판은 certify로 다시 만드세요.")
+        raise ValueError(f"schema_version {SCHEMA} 증명서가 필요합니다. 이전 버전은 certify로 다시 만드세요.")
     if digest(document) != document.get("digest"):
         raise ValueError("증명서 본문과 digest가 일치하지 않습니다.")
     checks = document["checks"]
@@ -107,6 +110,12 @@ def validated(document: dict) -> list[dict]:
 
 
 def run(check: dict, workspace: Path) -> dict:
+    # 출력은 시험이 실제로 돌았는지 확인한 뒤 버립니다.
+    with tempfile.TemporaryFile() as output:
+        return reproduce(check, workspace, output)
+
+
+def reproduce(check: dict, workspace: Path, output) -> dict:
     from .spec import fingerprint
 
     outcome = {"id": check["id"], "criterion": check["criterion"], "reconstructed": False, "reason": None,
@@ -115,7 +124,7 @@ def run(check: dict, workspace: Path) -> dict:
     try:
         before = fingerprint(workspace, list(check["watch"]))
         process = subprocess.Popen(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   stdout=output, stderr=output,
                                    start_new_session=os.name == "posix",
                                    env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         process.wait(timeout=check.get("timeout_seconds", 120))
@@ -134,6 +143,11 @@ def run(check: dict, workspace: Path) -> dict:
     outcome["returncode"] = process.returncode
     if process.returncode != 0:
         outcome["reason"] = "returncode"
+        return outcome
+    # 요약 줄은 끝에 있습니다. 시험을 하나도 실행하지 않은 재실행은 재현이 아닙니다.
+    output.seek(max(0, os.fstat(output.fileno()).st_size - KEEP_BYTES))
+    if nothing_ran(check["argv"], output.read().decode("utf-8", errors="replace")):
+        outcome["reason"] = "no_tests"
         return outcome
     try:
         outcome["fingerprint"] = fingerprint(workspace, list(check["watch"]))

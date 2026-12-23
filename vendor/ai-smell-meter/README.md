@@ -34,7 +34,7 @@ python3 bin/ai-smell verify 글.md 글.최종.md        # 사실 보존, 변경�
 | 명령 | 주요 기능 |
 |---|---|
 | `analyze` | 점수(0~100), 범주별 검출 항목, 문단별 점수 출력. `--format json`, `--genre academic\|everyday\|literary\|technical` |
-| `polish` | 교정문 출력. `--tier safe\|standard\|strong`, `--out`, `--in-place`(.bak 백업 생성), `--diff`, `--format json` |
+| `polish` | 교정문 출력. `--tier safe\|standard\|strong`, `--out`, `--in-place`(원본을 `.bak`에 백업합니다. 이미 있으면 `.bak1`부터 새로 만들고, 대조 검증이 FAIL이거나 UTF-8이 아닌 파일은 고치지 않습니다), `--diff`, `--format json` |
 | `prompt` | 남은 표현을 고칠 LLM 프롬프트 생성. `--target generic\|claude\|gpt\|gemini`, `--chat ko\|en`(웹 채팅용) |
 | `verify` | 숫자, 주소, 코드, 인용, 영문 고유명사 보존 여부, 변경률, 신규 결함 검증. PASS/WARN/CONFIRM/FAIL |
 | `rules` | 규칙 목록 확인 (등급 및 교정 단계 안내). 전체 명세는 [`docs/rules.md`](docs/rules.md) |
@@ -113,7 +113,7 @@ The platform responds in 0.8 seconds on average and is built to improve team pro
 ## 동작 원리
 
 1. **원문 보호**: 소스 코드, URL, 인용 블록, 명시적 무시 구간을 먼저 차폐합니다.
-2. **패턴 검출**: 485개 규칙(영어 160, 한국어 312, 공통 13)과 22가지 분석기가 어색한 패턴을 검출합니다. 규칙마다 근거 등급(A/B/C)이 지정되어 가중치에 반영됩니다.
+2. **패턴 검출**: 502개 규칙(영어 163, 한국어 326, 공통 13)과 23가지 분석기가 어색한 패턴을 검출합니다. 규칙마다 근거 등급(A/B/C)이 지정되어 가중치에 반영됩니다.
 3. **점수 계산**: 범주별 상한을 둔 빈도 점수와 챗봇 잔재 점수를 합산합니다. 문장 길이 변동 자체는 글의 고유한 호흡일 수 있어 점수 계산에서 제외하지만, 짧은 문장이 접속어, 지시어, 되받는 말 없이 이어지는 **연결 단절**은 따로 반영합니다(접속어를 지우고 문장을 쪼개는 방향으로 점수가 내려가는 것을 막기 위해서입니다).
 4. **단계별 교정**: `safe`(오탈자 수준), `standard`(군더더기, 챗봇 잔재, 이중 피동 등 의미 왜곡이 없는 항목), `strong`(문맥에 따른 의미 변화 가능성이 있는 항목). 거대 구조 습관은 기계적으로 바꾸지 않습니다.
 5. **대조 검증**: 교정본에서 숫자, 주소, 코드, 인용이 훼손되면 FAIL, 변경률이 50%를 초과하면 CONFIRM, 새로운 결함이 감지되면 WARN을 보고합니다.

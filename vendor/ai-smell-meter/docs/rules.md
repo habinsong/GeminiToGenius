@@ -4,6 +4,7 @@
 
 | id | 언어 | 범주 | 등급 | 가중치 | 교정 | 설명 |
 |---|---|---|---|---|---|---|
+| `en.residue.closing-disclaimer` | en | 챗봇 잔재 | A | 1.0 | standard | Boilerplate disclaimer tacked onto the end. |
 | `en.residue.opener` | en | 챗봇 잔재 | A | 1.0 | standard | Paragraph opens with a chatbot acknowledgement. |
 | `en.residue.here-is-revised` | en | 챗봇 잔재 | A | 1.0 | standard | Meta sentence introducing the edited text. |
 | `en.residue.hope-helps` | en | 챗봇 잔재 | A | 1.0 | standard | Chatbot sign-off. |
@@ -22,14 +23,16 @@
 | `en.puffery.testament` | en | 의미 부풀리기 | B | 1.0 | - | Inflates a small fact into a symbol. |
 | `en.puffery.vital-role` | en | 의미 부풀리기 | B | 1.0 | - | Importance asserted instead of shown. |
 | `en.puffery.underscores` | en | 의미 부풀리기 | B | 1.0 | - | Sentence announces its own significance. |
-| `en.puffery.tapestry` | en | 의미 부풀리기 | B | 1.0 | standard | Stock metaphor. |
+| `en.puffery.tapestry` | en | 의미 부풀리기 | B | 1.0 | strong | Stock metaphor. |
 | `en.puffery.todays-world` | en | 의미 부풀리기 | B | 1.0 | standard | Generic scene-setting opener. |
 | `en.puffery.evolving-landscape` | en | 의미 부풀리기 | B | 1.0 | - | Stock phrase for change. |
-| `en.puffery.navigate` | en | 의미 부풀리기 | B | 1.0 | standard | Navigation metaphor. |
+| `en.puffery.navigate` | en | 의미 부풀리기 | B | 1.0 | strong | Navigation metaphor. |
 | `en.puffery.beacon` | en | 의미 부풀리기 | C | 1.0 | - | Monument metaphor. |
 | `en.puffery.paving` | en | 의미 부풀리기 | B | 1.0 | - | Stock phrase for 'enables'. |
-| `en.puffery.unlock` | en | 의미 부풀리기 | B | 1.0 | standard | Stock phrase. |
-| `en.puffery.game-changer` | en | 의미 부풀리기 | B | 1.0 | standard | Hype word. |
+| `en.puffery.shaped-discourse` | en | 의미 부풀리기 | B | 1.0 | - | Claims influence on 'discussions' without saying what changed. |
+| `en.puffery.sets-stage` | en | 의미 부풀리기 | B | 1.0 | - | Stock phrase for 'leads to'. |
+| `en.puffery.unlock` | en | 의미 부풀리기 | B | 1.0 | strong | Stock phrase. |
+| `en.puffery.game-changer` | en | 의미 부풀리기 | B | 1.0 | strong | Hype word. |
 | `en.puffery.future-bright` | en | 의미 부풀리기 | B | 1.0 | - | Empty forward-looking close. |
 | `en.puffery.only-time` | en | 의미 부풀리기 | C | 1.0 | - | Empty forward-looking close. |
 | `en.puffery.lasting` | en | 의미 부풀리기 | C | 1.0 | - | Legacy cliche. |
@@ -51,11 +54,11 @@
 | `en.signpost.the-x-question` | en | 예고·안내 | B | 0.8 | - | Self-posed question answered at once. |
 | `en.signpost.question-opener` | en | 예고·안내 | C | 0.8 | - | Hook opening. |
 | `en.signpost.whether` | en | 예고·안내 | B | 0.8 | - | 'Whether you're A or B' audience sweep. |
-| `en.puffery.adds-depth` | en | 의미 부풀리기 | B | 1.0 | standard | Stock depth/nuance inflation. |
-| `en.puffery.signal` | en | 의미 부풀리기 | B | 1.0 | standard | Stock signalling rhetoric. |
-| `en.puffery.abstract-index` | en | 의미 부풀리기 | B | 1.0 | standard | Abstract metric jargon in prose. |
-| `en.puffery.density` | en | 의미 부풀리기 | B | 1.0 | standard | Pretentious density phrasing. |
-| `en.puffery.paradigm-shift` | en | 의미 부풀리기 | B | 1.0 | standard | Cliché buzzword for major change. |
+| `en.puffery.adds-depth` | en | 의미 부풀리기 | B | 1.0 | strong | Stock depth/nuance inflation. |
+| `en.puffery.signal` | en | 의미 부풀리기 | B | 1.0 | strong | Stock signalling rhetoric. |
+| `en.puffery.abstract-index` | en | 의미 부풀리기 | B | 1.0 | strong | Abstract metric jargon in prose. |
+| `en.puffery.density` | en | 의미 부풀리기 | B | 1.0 | strong | Pretentious density phrasing. |
+| `en.puffery.paradigm-shift` | en | 의미 부풀리기 | B | 1.0 | strong | Cliché buzzword for major change. |
 | `en.structure.neg-parallel` | en | 구조 습관 | A | 1.2 | strong | Negative parallelism: knocks down a view nobody held, then states the point. |
 | `en.structure.neg-parallel-noun` | en | 구조 습관 | A | 1.2 | - | Negative parallelism with a noun subject. |
 | `en.structure.isnt-x-but-y` | en | 구조 습관 | B | 0.8 | - | 'isn't the X but the Y' contrast. |
@@ -75,7 +78,7 @@
 | `en.structure.false-concession` | en | 구조 습관 | C | 1.2 | - | 'While X has limits, it is still great' frame. |
 | `en.structure.false-range` | en | 구조 습관 | C | 1.2 | - | Range with no real scale. |
 | `en.structure.staged-honest` | en | 구조 습관 | C | 1.2 | - | Staged candor. |
-| `en.structure.paired-with` | en | 구조 습관 | B | 1.2 | standard | Overused coupling phrase. |
+| `en.structure.paired-with` | en | 구조 습관 | B | 1.2 | strong | Overused coupling phrase. |
 | `en.hedging.note-that` | en | 군더더기·유보 | B | 0.7 | standard | Throat-clearing before the actual statement. |
 | `en.hedging.potentially` | en | 군더더기·유보 | B | 0.7 | standard | Stacked hedge. |
 | `en.hedging.stock-lead` | en | 군더더기·유보 | C | 0.7 | strong | Filler lead-in. |
@@ -129,11 +132,11 @@
 | `en.vocab.ecosystem` | en | 과다 어휘 | C | 0.5 | - | Abstract container noun. |
 | `en.vocab.dynamic` | en | 과다 어휘 | C | 0.4 | - | Vague intensifier. |
 | `en.vocab.era-2026` | en | 과다 어휘 | C | 0.5 | - | Reported as a recent assistant tic (anecdotal). |
-| `en.vocab.gauge` | en | 과다 어휘 | B | 0.8 | standard | Abstract measuring metaphor ('gauge the impact'). |
-| `en.vocab.propagate` | en | 과다 어휘 | B | 0.8 | standard | Pretentious spreading verb in prose. |
-| `en.vocab.seamless-action` | en | 과다 어휘 | B | 0.8 | standard | Overused 'seamless' buzzword with verbs. |
-| `en.vocab.automatically` | en | 과다 어휘 | B | 0.8 | standard | Unnecessary 'automatically' modifier. |
-| `en.vocab.hardcode` | en | 과다 어휘 | B | 0.8 | standard | Slang verb for embedding or baking in. |
+| `en.vocab.gauge` | en | 과다 어휘 | B | 0.8 | strong | Abstract measuring metaphor ('gauge the impact'). |
+| `en.vocab.propagate` | en | 과다 어휘 | B | 0.8 | strong | Pretentious spreading verb in prose. |
+| `en.vocab.seamless-action` | en | 과다 어휘 | B | 0.8 | strong | Overused 'seamless' buzzword with verbs. |
+| `en.vocab.automatically` | en | 과다 어휘 | B | 0.8 | strong | Unnecessary 'automatically' modifier. |
+| `en.vocab.hardcode` | en | 과다 어휘 | B | 0.8 | strong | Slang verb for embedding or baking in. |
 | `en.puffery.authority` | en | 의미 부풀리기 | B | 0.7 | - | Asserts depth or stakes instead of showing them. |
 | `en.puffery.aphorism` | en | 의미 부풀리기 | C | 0.4 | - | Aphorism formula ('X is the language of Y'). |
 | `en.puffery.closer-line` | en | 의미 부풀리기 | B | 0.8 | - | One-line closer that repeats the point. |
@@ -165,6 +168,8 @@
 | `en.puffery.is-the-lever` | en | 의미 부풀리기 | C | 0.45 | - | Aphorism that names a single lever ('X is the unlock'). |
 | `en.puffery.self-rank` | en | 의미 부풀리기 | C | 0.35 | - | Ranks its own claim instead of letting the reader judge. |
 | `en.puffery.matters-because` | en | 의미 부풀리기 | C | 0.4 | - | Announces significance before giving the reason. |
+| `ko.residue.closing-disclaimer` | ko | 챗봇 잔재 | A | 1.0 | standard | 끝에 덧붙인 면책 문장('비교해 보지는 않았습니다', '확인된 사실은 아닙니다'). |
+| `ko.signpost.closing-caveat` | ko | 예고·안내 | B | 0.4 | - | 글이 '확인하지 않았다'는 말로 끝난다. |
 | `ko.residue.opener` | ko | 챗봇 잔재 | A | 1.0 | standard | 챗봇식 수락 서두. |
 | `ko.residue.hope-helps` | ko | 챗봇 잔재 | A | 1.0 | standard | 챗봇식 맺음 인사. |
 | `ko.residue.ask-more` | ko | 챗봇 잔재 | A | 1.0 | standard | 더 도울 일을 묻는 맺음. |
@@ -192,9 +197,9 @@
 | `ko.puffery.precious` | ko | 의미 부풀리기 | C | 0.3 | - | 정형 수식. |
 | `ko.puffery.honestly` | ko | 의미 부풀리기 | C | 0.4 | - | 연출된 솔직함. |
 | `ko.puffery.one-step` | ko | 의미 부풀리기 | C | 1.0 | - | 상투 연결. |
-| `ko.puffery.deohada` | ko | 의미 부풀리기 | B | 0.7 | standard | '~를 더하다': 깊이·가치·매력 등 추상 명사에 '더하다'를 붙이는 상투구. |
-| `ko.puffery.jisu` | ko | 의미 부풀리기 | B | 0.6 | standard | '~지수': 추상적 대상에 '지수(index)'를 붙여 객관성을 가장하는 표현. |
-| `ko.puffery.mildo` | ko | 의미 부풀리기 | B | 0.6 | standard | '밀도': 깊이나 짜임새를 '밀도(density)'로 은유하는 상투적 표현. |
+| `ko.puffery.deohada` | ko | 의미 부풀리기 | B | 0.7 | strong | '~를 더하다': 깊이·가치·매력 등 추상 명사에 '더하다'를 붙이는 상투구. |
+| `ko.puffery.jisu` | ko | 의미 부풀리기 | B | 0.6 | strong | '~지수': 추상적 대상에 '지수(index)'를 붙여 객관성을 가장하는 표현. |
+| `ko.puffery.mildo` | ko | 의미 부풀리기 | B | 0.6 | strong | '밀도': 깊이나 짜임새를 '밀도(density)'로 은유하는 상투적 표현. |
 | `ko.signpost.announce` | ko | 예고·안내 | B | 0.8 | strong | 하겠다는 예고. 하지 않고 말만 한다. |
 | `ko.signpost.lets` | ko | 예고·안내 | B | 0.8 | strong | 권유형 예고. |
 | `ko.signpost.qa` | ko | 예고·안내 | C | 0.8 | - | 스스로 묻고 바로 답하는 틀. |
@@ -234,18 +239,18 @@
 | `ko.trans.one-of` | ko | 번역투 | C | 0.3 | - | '~중 하나' 번역투. |
 | `ko.trans.case` | ko | 번역투 | C | 0.2 | - | '~의 경우' 반복. |
 | `ko.trans.jeok` | ko | 번역투 | C | 0.12 | - | '~적' 체인. |
-| `ko.trans.jaeda` | ko | 번역투 | B | 0.7 | standard | '재다': 물리적 길이가 아닌 추상적 격차·비용·오류율·수치를 '재다'로 표현한 번역투. |
-| `ko.trans.jaeboda` | ko | 번역투 | B | 0.6 | - | '재 보다'. 값을 매기거나 비교한 일을 '재 본다'로 말하는 번역투. '재 보니', '재 보지 않았다' 모두 같다. |
-| `ko.trans.jeonpa` | ko | 번역투 | B | 0.6 | standard | '전파하다/전파되다': 확산·전달·공유를 기계적으로 '전파(propagate/disseminate)'로 쓴 번역투. |
-| `ko.trans.jadong` | ko | 번역투 | B | 0.5 | standard | '자동으로': '스스로'나 '알아서'로 충분한 자리에 'automatically'를 직역한 표현. |
+| `ko.trans.jaeda` | ko | 번역투 | B | 0.7 | standard | '재다'로 측정, 확인, 검증을 뭉뚱그린다. |
+| `ko.trans.jaeboda` | ko | 번역투 | B | 0.6 | standard | '재 보다'. 값을 매기거나 비교한 일을 '재 본다'로 말하는 번역투. '재 보니', '재 보지 않았다' 모두 같다. |
+| `ko.trans.jeonpa` | ko | 번역투 | B | 0.6 | strong | '전파하다/전파되다': 확산·전달·공유를 기계적으로 '전파(propagate/disseminate)'로 쓴 번역투. |
+| `ko.trans.jadong` | ko | 번역투 | B | 0.5 | strong | '자동으로': '스스로'나 '알아서'로 충분한 자리에 'automatically'를 직역한 표현. |
 | `ko.vocab.sino-b` | ko | 과다 어휘 | B | 0.5 | - | 한자어 학술 동사. 2018→2026년 논문 초록에서 급증한 계열(arXiv 2609.07447). |
 | `ko.vocab.sino-c` | ko | 과다 어휘 | C | 0.4 | - | 한자어 동사 묶음. |
 | `ko.vocab.eval-b` | ko | 과다 어휘 | B | 0.7 | - | 평가 형용사. 숫자와 비교 대상 없이 칭찬만 한다. |
 | `ko.vocab.eval-c` | ko | 과다 어휘 | C | 0.4 | - | 평가 형용사. |
-| `ko.vocab.jjak` | ko | 과다 어휘 | B | 0.7 | standard | '짝'/'짝짓다': 둘의 대응이나 연계를 인위적으로 '짝'으로 표현한 번역투. |
-| `ko.vocab.ssang` | ko | 과다 어휘 | B | 0.6 | standard | '쌍을 이루다': 둘의 병렬·대응을 상투적으로 표현한 어구. |
-| `ko.vocab.sinho` | ko | 과다 어휘 | B | 0.6 | standard | '신호': 징후·단서·특징을 '신호(signal)'로 직역한 번역투. |
-| `ko.vocab.bakda` | ko | 과다 어휘 | B | 0.6 | standard | '박다/박아 넣다': 거칠거나 비격식적인 삽입·하드코딩 표현 상투구. |
+| `ko.vocab.jjak` | ko | 과다 어휘 | B | 0.7 | strong | '짝'/'짝짓다': 둘의 대응이나 연계를 인위적으로 '짝'으로 표현한 번역투. |
+| `ko.vocab.ssang` | ko | 과다 어휘 | B | 0.6 | strong | '쌍을 이루다': 둘의 병렬·대응을 상투적으로 표현한 어구. |
+| `ko.vocab.sinho` | ko | 과다 어휘 | B | 0.6 | strong | '신호': 징후·단서·특징을 '신호(signal)'로 직역한 번역투. |
+| `ko.vocab.bakda` | ko | 과다 어휘 | B | 0.6 | strong | '박다/박아 넣다': 거칠거나 비격식적인 삽입·하드코딩 표현 상투구. |
 | `ko.figure.lens` | ko | 과다 어휘 | C | 0.4 | - | '렌즈'로 관점을 가리킨다. |
 | `ko.figure.axis` | ko | 과다 어휘 | C | 0.35 | - | '축'으로 갈래를 셈한다. |
 | `ko.figure.layer` | ko | 과다 어휘 | C | 0.35 | - | '겹', '층위'로 의미를 쌓아 놓는다. |
@@ -448,6 +453,7 @@
 | `ko.genre.ellipsis-dialogue` | ko | 서식 신호 | C | 0.35 | - | 대사 하나에 말줄임표가 둘 이상이다. |
 | `ko.genre.named-emotion` | ko | 감정 직접 서술 | B | 0.45 | - | '깊은 상실감', '벅찬 감동'. 감정에 이름을 붙여 설명한다. |
 | `ko.genre.double-simile` | ko | 과다 어휘 | C | 0.3 | - | 한 문장에 비유가 둘 이상 겹친다. |
+| `ko.tic.pan-version` | ko | 과다 어휘 | B | 0.5 | standard | '새 판', '이전 판'. 버전이나 회차를 '판'이라고 부른다. '버전', '라운드'로 쓴다. |
 | `ko.tic.surface` | ko | 과다 어휘 | B | 0.5 | - | '표면'. 땅이나 물체의 겉면이 아닌 곳에서 '문제의 표면', '표면 위로 드러난다'처럼 겉이나 드러난 부분을 가리킨다. |
 | `ko.tic.atomic` | ko | 과다 어휘 | B | 0.5 | - | '원자적'. 물리나 데이터베이스 용어가 아닌 곳에서 '더 쪼갤 수 없는', '한 번에 끝나는'을 가리키는 말로 쓴다. |
 | `ko.tic.and-start` | ko | 과다 어휘 | C | 0.3 | - | '그리고'가 한 글에 자주 나온다. 문장과 문장, 낱말과 낱말을 잇는 말로 번번이 붙인다. |
@@ -475,8 +481,19 @@
 | `ko.tic.same-meaning` | ko | 과다 어휘 | B | 0.55 | - | '같다는 뜻이다'. 앞 문장을 다시 풀어 같은 말을 되풀이한다. |
 | `ko.tic.means-that` | ko | 과다 어휘 | C | 0.4 | - | '~라는 뜻입니다'가 되풀이된다. 앞 문장을 한 번 더 풀어 말한다. |
 | `ko.tic.numbering` | ko | 과다 어휘 | B | 0.45 | - | '첫 줄', '둘째 줄', '하나는', '둘은'처럼 번호를 매겨 항목을 짚는다. |
-| `ko.tic.section-word` | ko | 과다 어휘 | B | 0.5 | - | '절'. 문서의 부분이나 문법의 한 덩어리를 '절'이라는 학술 용어로 가리킨다('이 절에서는', '있는 절은'). |
+| `ko.tic.section-word` | ko | 과다 어휘 | B | 0.5 | safe | '절'. 문서의 한 부분을 '절'이라고 부른다('이 절에서는', '3절 참고'). '문단'으로 쓴다. |
 | `ko.tic.a-set` | ko | 과다 어휘 | B | 0.55 | - | '한 벌', '두 벌', '세 벌'. 숫자 뒤에 '벌'을 붙여 옷이 아닌 것을 세는 단위로 쓴다('규칙 두 벌'). |
+| `ko.spell.anieyo` | ko | 과다 어휘 | C | 0.0 | standard | '아니다'에는 '에요'가 붙는다. |
+| `ko.spell.anieot` | ko | 과다 어휘 | C | 0.0 | standard | '아니었'이 맞는 표기다. |
+| `ko.spell.geoyeyo` | ko | 과다 어휘 | C | 0.0 | standard | 받침 없는 '거' 뒤에는 '예요'를 쓴다. |
+| `ko.spell.geosieyo` | ko | 과다 어휘 | C | 0.0 | standard | 받침 있는 '것이' 뒤에는 '에요'를 쓴다. |
+| `ko.spell.dwaeyo` | ko | 과다 어휘 | C | 0.0 | standard | '되어요'의 준말은 '돼요'다. |
+| `ko.spell.dwaet` | ko | 과다 어휘 | C | 0.0 | standard | '되었'의 준말은 '됐'이다. |
+| `ko.spell.myeochil` | ko | 과다 어휘 | C | 0.0 | standard | '며칠'이 표준어다. |
+| `ko.spell.geumse` | ko | 과다 어휘 | C | 0.0 | standard | '지금 바로'라는 뜻은 '금세'다. 물건 값을 뜻하는 '금새'는 둔다. |
+| `ko.spell.waenji` | ko | 과다 어휘 | C | 0.0 | standard | '왜인지'의 준말은 '왠지'다. |
+| `ko.spell.waenil` | ko | 과다 어휘 | C | 0.0 | standard | '어찌 된 일'은 '웬일'이다. |
+| `ko.spell.halge` | ko | 과다 어휘 | C | 0.0 | standard | 약속하는 어미는 '-ㄹ게'다. |
 | `any.markup.oaicite` | any | 누출된 마크업 | A | 1.0 | safe | 누출된 인용 토큰. |
 | `any.markup.turn-ref` | any | 누출된 마크업 | A | 1.0 | safe | 누출된 도구 참조 토큰. |
 | `any.markup.private-use` | any | 누출된 마크업 | A | 1.0 | safe | 비공개 영역 인용 표지. |

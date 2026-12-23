@@ -16,6 +16,7 @@ from .output import bound, compact, open_log
 from .store import Store
 from .checkpoints import latest as latest_checkpoint
 from .code_contract import dependencies, summarize as summarize_code_contract
+from .vacuity import nothing_ran
 
 
 class CommandCancelled(KeyboardInterrupt):
@@ -112,6 +113,8 @@ def execute(store: Store, task_id: str, check_id: str) -> dict:
             result["after"] = after
             if result["status"] == "passed" and before != after:
                 result["status"] = "changed_during_check"
+            if result["status"] == "passed" and nothing_ran(check["argv"], bound(log)):
+                result["status"] = "no_tests"
             # Python 실행을 하나도 관찰하지 못하면 미실행을 주장하지 않습니다.
             if session.observed():
                 ran, missed, opaque = executed_watch(workspace, check["watch"], session.files())

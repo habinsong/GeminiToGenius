@@ -70,6 +70,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual(pathlib.Path(str(self.src) + ".bak").read_text(encoding="utf-8"), before)
         self.assertNotEqual(self.src.read_text(encoding="utf-8"), before)
 
+    def test_second_in_place_run_keeps_the_first_original(self):
+        original = self.src.read_bytes()
+        run("polish", str(self.src), "--in-place", "--tier", "strong")
+        first = self.src.read_bytes()
+        self.src.write_bytes(first + b"\nI hope this helps!\n")
+        second = self.src.read_bytes()
+        p = run("polish", str(self.src), "--in-place")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(pathlib.Path(str(self.src) + ".bak").read_bytes(), original)
+        self.assertEqual(pathlib.Path(str(self.src) + ".bak1").read_bytes(), second)
+
+    def test_json_output_refuses_write_options(self):
+        original = self.src.read_bytes()
+        out = self.dir / "out.md"
+        for extra in (["--in-place"], ["--out", str(out)]):
+            p = run("polish", str(self.src), "--format", "json", *extra)
+            self.assertEqual(p.returncode, 2, p.stdout)
+        self.assertEqual(self.src.read_bytes(), original)
+        self.assertFalse(out.exists())
+
+    def test_oversize_stdin_is_rejected_not_truncated(self):
+        p = run("polish", "-", "--text-only", stdin="a" * 2_000_100)
+        self.assertEqual(p.returncode, 2, p.stdout[:200])
+        self.assertEqual(p.stdout, "")
+
     def test_polish_json(self):
         j = json.loads(run("polish", str(self.src), "--format", "json", "--tier", "strong").stdout)
         self.assertLess(j["after"]["score"], j["before"]["score"])

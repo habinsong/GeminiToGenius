@@ -38,6 +38,10 @@ class HookTests(unittest.TestCase):
         for platform in ("antigravity", "gemini-cli"):
             self.sessions.bind(key(platform, "test-session"), self.task)
 
+    def work(self, step):
+        """재개된 턴이 무언가를 바꿨다고 둡니다. 아무 것도 바뀌지 않은 재개는 반복하지 않습니다."""
+        (self.root / "source.txt").write_text(f"step {step}")
+
     def test_platforms_have_distinct_stop_contracts(self):
         agy = handle("antigravity", "Stop", self.agy)
         cli = handle("gemini-cli", "AfterAgent", self.cli)
@@ -73,8 +77,10 @@ class HookTests(unittest.TestCase):
         self.assertEqual(handle("antigravity", "Stop", self.agy)["decision"], "continue")
         self.assertEqual(handle("antigravity", "Stop", self.agy)["decision"], "stop")
         self.agy["executionNum"] = 1
+        self.work(1)
         self.assertEqual(handle("antigravity", "Stop", self.agy)["decision"], "continue")
         self.agy["executionNum"] = 2
+        self.work(2)
         self.assertEqual(handle("antigravity", "Stop", self.agy)["decision"], "stop")
 
     def test_host_error_and_user_stop_pause_without_forcing_retry(self):
@@ -143,6 +149,7 @@ class HookTests(unittest.TestCase):
 
     def test_retry_exhaustion_is_persisted_and_not_reported_as_completion(self):
         for number in range(3):
+            self.work(number)
             response = handle("antigravity", "Stop", {**self.agy, "executionNum": number})
         self.assertEqual(response["decision"], "stop")
         state = self.sessions.get(key("antigravity", "test-session"))
@@ -150,11 +157,11 @@ class HookTests(unittest.TestCase):
         self.assertIn("상한", state["reason"])
 
     def test_gemini_retry_flag_false_cannot_create_an_endless_loop(self):
-        for number in range(3):
-            response = handle("gemini-cli", "AfterAgent", {**self.cli, "timestamp": str(number), "stop_hook_active": False})
-        self.assertIs(response.get("continue"), False)
-        self.assertIn("미검증", response.get("systemMessage", ""))
-        self.assertTrue(self.sessions.get(key("gemini-cli", "test-session"))["paused"])
+        """재시도 표시가 거짓으로만 와도, 달라진 것이 없으면 두 번째부터는 되돌리지 않습니다."""
+        responses = [handle("gemini-cli", "AfterAgent", {**self.cli, "timestamp": str(number), "stop_hook_active": False})
+                     for number in range(3)]
+        self.assertEqual([item.get("decision") for item in responses], ["deny", None, None])
+        self.assertEqual(self.sessions.get(key("gemini-cli", "test-session"))["retries"], 1)
 
     def test_paused_context_keeps_the_session_id_needed_to_resume(self):
         self.sessions.pause(key("antigravity", "test-session"), "사용자 응답 대기")
@@ -163,6 +170,7 @@ class HookTests(unittest.TestCase):
 
     def test_duplicate_last_retry_does_not_pause_the_inflight_attempt(self):
         handle("antigravity", "Stop", self.agy)
+        self.work(1)
         handle("antigravity", "Stop", {**self.agy, "executionNum": 1})
         handle("antigravity", "Stop", {**self.agy, "executionNum": 1})
         self.assertFalse(self.sessions.get(key("antigravity", "test-session"))["paused"])

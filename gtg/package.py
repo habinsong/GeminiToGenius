@@ -19,6 +19,9 @@ from .platforms import EVENTS, MAX_RULE_BYTES, MAX_RULE_CHARACTERS, NAME, PLATFO
 from .spec import sensitive
 
 MANIFEST = "gtg-manifest.json"
+# 훅은 모델 호출마다 실행됩니다. 표준 라이브러리만 쓰므로 site 처리를 건너뛰고(-S), 환경 변수의
+# 모듈 경로를 무시하며(-E), 로캘과 무관하게 UTF-8로 주고받습니다(-X utf8).
+INTERPRETER = ("python3", "-S", "-E", "-X", "utf8")
 # 큰 빌드·시험 출력 줄이기와 수정 뒤 실행 알림이 받는 도구입니다.
 TOOL_MATCHER = "run_command|write_file|edit_file"
 # 보이지 않는 문자로 지시를 숨기는 스킬 공격이 보고됐습니다. 배포하는 지시문에서 거부합니다.
@@ -91,7 +94,7 @@ def build(source: Path, target: Path, installed: Path, platform: str) -> dict:
     rules = read_source(source, "profile/rules/gtg.md")
     check_rule_size(rules)
     version = read_source(source, "VERSION").decode("utf-8").strip()
-    command = "python3 " + shlex.quote(str(installed / "run.py")) + " hook " + platform + " "
+    command = shlex.join([*INTERPRETER, str(installed / "run.py"), "hook", platform]) + " "
     if antigravity(platform):
         (target / "rules").mkdir()
         (target / "rules/AGENTS.md").write_bytes(rules)
@@ -173,7 +176,9 @@ def validated_hooks(hooks: dict, platform: str, installed: Path) -> list:
                 or not isinstance(handler.get("command"), str)):
             raise ValueError("필수 훅 명령 형식이 올바르지 않습니다.")
         argv = shlex.split(handler["command"])
-        if argv != ["python3", str(installed / "run.py"), "hook", platform, event]:
+        tail = [str(installed / "run.py"), "hook", platform, event]
+        # 이전 버전이 설치한 패키지는 옵션 없는 python3를 씁니다. 갱신과 복구 검사에서 그대로 받습니다.
+        if argv not in ([*INTERPRETER, *tail], ["python3", *tail]):
             raise ValueError("훅 실행 경로·호스트·이벤트가 패키지 계약과 다릅니다.")
         timeout = handler.get("timeout")
         if type(timeout) not in {int, float} or not math.isfinite(timeout) or timeout <= 0:
@@ -232,7 +237,7 @@ def hook_payload(platform: str, event: str, target: Path) -> dict:
 def run_hook(target: Path, platform: str, event: str, argv: list, timeout: float):
     """실제 진입점을 실행해 이벤트별 필수 응답을 확인합니다."""
     # 설치 전에는 동일한 진입점을 staging 경로에서 실행합니다.
-    argv[1] = str(target / "run.py")
+    argv[-4] = str(target / "run.py")
     try:
         # 같은 안내는 대화에 한 번만 넣으므로, 확인할 때마다 빈 기록에서 시작합니다.
         with tempfile.TemporaryDirectory() as cache:

@@ -110,7 +110,7 @@ def _metrics(masked: str, sents: Sequence[Tuple[int, int]], units: int,
         "sentence_length_cv": round(statistics.pstdev(lens) / statistics.mean(lens), 2) if len(lens) > 1 and statistics.mean(lens) else 0,
         "em_dashes_per_1000_units": round(1000 * len(re.findall("[—―]", masked)) / max(units, 1), 1),
         "cohesion": profile,
-        "note": "문장 길이 변동(burstiness)은 약한 지표라 점수에 넣지 않는다(docs/research.md 4절).",
+        "note": "문장 길이 변동(burstiness)은 약한 지표라 점수에 넣지 않는다(docs/research.md 4문단).",
     }
 
 

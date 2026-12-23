@@ -1,12 +1,14 @@
 # 훅 계약
 
-GTG는 호스트가 매 턴마다 호출하는 두 개의 플랫폼 훅으로 동작하며, 모델 재호출이나 테스트 실행 없이 사전에 저장된 작업 상태만 읽어 사실 데이터로 응답합니다.
+GTG 훅은 모델을 부르거나 시험을 실행하지 않고, 저장된 작업 상태와 훅 입력만 읽어 응답합니다.
 
-| 호스트 | 턴 시작 이벤트 | 턴 종료 이벤트 |
-|---|---|---|
-| `antigravity` (데스크톱과 IDE) | `PreInvocation` | `Stop` |
-| `antigravity-cli` (`agy`) | `PreInvocation` | `Stop` |
-| `gemini-cli` | `BeforeAgent` | `AfterAgent` |
+| 호스트 | 턴 시작 이벤트 | 도구 뒤 이벤트 | 턴 종료 이벤트 |
+|---|---|---|---|
+| `antigravity` (데스크톱과 IDE) | `PreInvocation` | `PostToolUse` | `Stop` |
+| `antigravity-cli` (`agy`) | `PreInvocation` | `PostToolUse` | `Stop` |
+| `gemini-cli` | `BeforeAgent` | 없음 | `AfterAgent` |
+
+`PostToolUse`는 `run_command`, `write_file`, `edit_file`만 받아 큰 빌드·시험 출력을 줄이고 수정 뒤 실행 알림의 상태를 기록합니다. 설치되는 명령은 `python3 -S -E -X utf8`로 실행해 site 처리와 환경 변수의 모듈 경로를 읽지 않습니다.
 
 호스트마다 식별 필드 규격이 다릅니다. Antigravity 계열은 `conversationId`, `workspacePaths`를 쓰고 Gemini CLI는 `session_id`, `cwd`를 이용해 세션과 작업공간을 식별합니다. 이러한 차이는 [`gtg/platforms.py`](../../gtg/platforms.py)에서 통합 관리합니다.
 
@@ -27,6 +29,12 @@ GTG는 호스트가 매 턴마다 호출하는 두 개의 플랫폼 훅으로 �
 - 동일한 턴 종료 이벤트가 중복 수신된 경우
 - **검증 명령이 아직 실행 중인 경우.** 세션 재개 없이 종료하되 진행 중인 검사와 프로세스 복구 방법을 종료 사유에 명시합니다.
 - 최대 재개 상한에 도달한 경우. 종료 사유와 설정된 예산 한도를 기록하고 연결을 종료합니다.
+- 이번 턴에 작업이 달라지지 않은 경우. 턴 시작 때의 검사 상태, 실행 번호, 감시 파일 지문이 그대로면 질문에 답만 한 턴으로 보고 되돌리지 않습니다. 작업 연결은 그대로 둡니다. 아무것도 바꾸지 않고 완료라고만 답한 턴도 되돌리지 않으므로 완료 여부는 `status`나 `certify`로 확인합니다.
+- 자동 재개 뒤에도 그대로인 경우. 되돌린 뒤(`continuationActive`, `executionNum>0`, `stop_hook_active`) 아무것도 달라지지 않았으면 작업을 일시중지하고 종료합니다.
+
+## 알림
+
+코드 파일을 고치고 아무것도 실행하지 않았거나, 시험 파일에 `skip` 표시를 넣거나 단언을 지우면 다음 `PreInvocation`에서 한 번에 하나씩 알립니다. 턴마다 두 번까지이며 막지는 않습니다. 시험 약화 판정은 이전 내용이 입력에 있는 `edit_file`만 비교합니다.
 
 ## 장애 격리 및 안전 처리
 

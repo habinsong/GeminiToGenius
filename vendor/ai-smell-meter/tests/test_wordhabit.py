@@ -3,6 +3,7 @@ import unittest
 
 import _path  # noqa: F401
 from ai_smell.detect import analyze
+from ai_smell.fix import polish
 from ai_smell.rules import ko_wordhabit
 
 # (규칙 id, 걸려야 하는 한 문장, 걸리면 안 되는 한 문장, 반복 횟수)
@@ -34,9 +35,30 @@ CASES = [
     ("ko.tic.same-meaning", "두 값이 같다는 뜻이다.", "두 값이 같다.", 1),
     ("ko.tic.means-that", "더 낮다는 뜻입니다.", "더 낮다.", 2),
     ("ko.tic.numbering", "첫 줄은 요약이다.", "요약부터 쓴다.", 1),
+    ("ko.tic.pan-version", "설치된 사본은 이전 판입니다.", "게시판의 판단 기준과 개정판을 봅니다.", 1),
     ("ko.tic.section-word", "한 언어에 있는 절은 여섯 언어 모두에 들어갑니다. 이 절에서는 규칙을 설명한다.", "절에 가서 큰절을 올렸다. 법당 앞에서 절을 한다. 절차와 절반을 본다.", 1),
     ("ko.tic.a-set", "규칙 한 벌을 만든다.", "양복 한 벌을 샀다.", 1),
 ]
+
+
+class SectionWord(unittest.TestCase):
+    """문서의 한 부분을 가리키는 '절'은 '문단'으로 고치고, 다른 뜻의 '절'은 그대로 둡니다."""
+
+    def test_section_sense_is_rewritten_with_matching_particle(self):
+        cases = {
+            "이 절에서는 규칙을 설명한다.": "이 문단에서는 규칙을 설명한다.",
+            "자세한 내용은 3절을 참고한다.": "자세한 내용은 3문단을 참고한다.",
+            "앞 절로 돌아간다.": "앞 문단으로 돌아간다.",
+            "각 절마다 요약을 둔다.": "각 문단마다 요약을 둔다.",
+            "절 번호를 매긴다.": "문단 번호를 매긴다.",
+        }
+        for src, want in cases.items():
+            self.assertEqual(polish(src, tier="standard").text, want, src)
+
+    def test_other_senses_stay(self):
+        for text in ("그 절에 가서 기도했다.", "그 절을 방문했다.", "애국가 1절을 불렀다.", "부정 대구의 앞 절을 삭제한다.",
+                     "제2절 총칙을 본다.", "절차와 절반을 본다.", "이 절인 배추를 씻는다.", "`이 절` 규칙."):
+            self.assertEqual(polish(text, tier="strong").text, text)
 
 
 class WordHabit(unittest.TestCase):
@@ -59,9 +81,10 @@ class WordHabit(unittest.TestCase):
             with self.subTest(ok=ok):
                 self.assertNotIn("ko.tic.a-set", {f.rule_id for f in analyze(ok).findings})
 
-    def test_report_only(self):
-        for r in ko_wordhabit.RULES:
-            self.assertEqual(r.tier, "none", r.id)
+    def test_report_only_except_the_chosen_term(self):
+        """낱말 버릇은 알리기만 합니다. 표기를 정한 '절'(→ '문단')과 '판'(→ '버전', '라운드')만 고칩니다."""
+        fixing = [r.id for r in ko_wordhabit.RULES if r.tier != "none"]
+        self.assertEqual(fixing, ["ko.tic.pan-version", "ko.tic.section-word"])
 
 
 class PredicateRepeat(unittest.TestCase):

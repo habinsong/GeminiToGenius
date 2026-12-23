@@ -24,7 +24,7 @@ class LessonTests(unittest.TestCase):
         (self.root / "sdk.py").write_text("def write_rows(rows, path):\n    return path\n", encoding="utf-8")
 
     def test_lesson_needs_existing_evidence_inside_the_workspace(self):
-        for evidence in ([], ["missing.py"], ["../sdk.py"], ["/etc/hostname"], ["sdk.py:0"], ["ftp://example.com/x"]):
+        for evidence in ([], ["missing.py"], ["../sdk.py"], ["/etc/hostname"], ["sdk.py:0"], ["sdk.py:3"], ["ftp://example.com/x"]):
             with self.subTest(evidence=evidence), self.assertRaises(ValueError):
                 record(self.root, TEXT, evidence)
         result = record(self.root, TEXT, ["sdk.py:1", "https://docs.python.org/3/library/csv.html"])

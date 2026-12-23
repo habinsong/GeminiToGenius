@@ -1,12 +1,17 @@
 """한국어: 모델이 본뜻과 다르게 되풀이해 꺼내는 낱말.
 
 낱말 자체는 정상이므로 본뜻으로 쓰인 문장은 뺀다. 물리적 대상이 나오는 문장(땅 표면, 옷 한 벌, 선으로 잇기)은
-걸리지 않고, 추상적인 자리에 붙은 경우만 센다. 모두 보고만 하고 자동으로 고치지 않는다.
+걸리지 않고, 추상적인 자리에 붙은 경우만 센다. 표기를 정한 '절'(→ '문단')만 고치고 나머지는 알리기만 합니다.
 사용자가 반복해서 지적한 버릇(표면, 원자적, 그리고, 쓰다, 돌리다, 잇다, 창, 건축 어휘, 같은, 더하다, 등급,
 기준점, '같다는 뜻', 번호 매김, 한 벌)을 옮긴 것이다.
 """
 from __future__ import annotations
 
+import re
+from typing import Optional
+
+from .. import fixers as fx
+from ..model import Ctx
 from .build import KB, KE, R
 
 TECH = {"technical": 0.5}
@@ -49,7 +54,81 @@ _CLOTHES = ("옷|양복|정장|한복|수트|슈트|속옷|드레스|잠옷|교�
 
 _SECTION_NOT = "절을\\s*(?:하|올|받)|큰절|사찰|스님|법당|불교|찬송|성경|시편|구절|노래|가사|절차|절대|인사"
 
+# 문서의 한 부분을 가리키는 '절'. 앞말이나 뒷말이 문서를 가리킬 때만 잡습니다.
+_JOSA = ("(?:에서는|에서|에는|에|은|는|이라는|이며|이고|이다|입니다|이|을|를|의|과|와|도|으로|로서|로써|로는|로도|로|만|"
+         "까지|부터|마다|별로|별|씩)*")
+_SECTION_HEAD = (r"(?<![가-힣\d])(?:이|그|각|해당|본|다음|앞|뒤|위|아래|지난|관련|서론|본론|결론|방법|결과|논의|개요|부록|"
+                 r"마지막|첫|있는|쓰인|담긴|나온|다룬|적힌|\d+(?:\.\d+)*)\s*")
+_SECTION_TERM = (rf"(?:{_SECTION_HEAD}절{_JOSA}" + KE +
+                 r"|(?<![가-힣])절(?=\s*(?:번호|제목|구분|구성)))")
+_SECTION_PART = re.compile(rf"(?P<head>{_SECTION_HEAD})절(?P<josa>{_JOSA})" + KE +
+                           r"|(?<![가-힣])절(?=\s*(?:번호|제목|구분|구성))")
+# 문법의 절(clause), 노래의 절, 사찰은 '문단'으로 바꾸면 뜻이 바뀝니다. 이런 문장은 알리기만 합니다.
+_OTHER_SENSE = re.compile(
+    r"문법|접속|어미|종속|관계절|주절|대구|성분|동사|주어|술어|담화|형태소|어절|"
+    r"산사|주지|불상|예불|공양|템플|석탑|불탑|애국가|후렴|소절|동요|가곡|시조|"
+    r"절(?:에|에서|로)\s*(?:가(?![가-힣])|가서|가는|가면|갔|다녀|다니|머물|묵|올라|들러|들렀|살[고며면던]|살았|사는|지내)|"
+    r"절(?:을|에)\s*(?:찾|방문|구경)")
+
+
+def section_word(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
+    """'절'을 '문단'으로 바꾼다. 받침이 ㄹ에서 ㄴ으로 바뀌므로 '로'는 '으로'가 된다."""
+    sentence = m.group(0)
+    if _OTHER_SENSE.search(sentence):
+        return None
+
+    def swap(hit: "re.Match[str]") -> str:
+        josa = hit["josa"] or ""
+        if josa.startswith("로"):
+            josa = "으" + josa
+        return f"{hit['head'] or ''}문단{josa}"
+
+    return _SECTION_PART.sub(swap, sentence)
+
+
+# 버전이나 회차를 뜻하는 '판'. 앞말로 그 뜻이 드러나는 자리만 잡습니다. '게시판', '개정판', '판단'은 걸리지 않습니다.
+_PAN = (r"(?:(?<![가-힣])(?P<det>(?:새|이번|이전|다음|지난|최신|현재|직전|첫|옛|구|기존|바뀐|고친|해당|마지막|두 번째|세 번째) )판"
+        r"|(?<=\d\.\d)(?P<gap> ?)판|(?<![가-힣])판(?= 번호)|(?:(?<=스키마 )|(?<=스키마가 ))판(?= ?\d))"
+        r"(?P<josa>(?:으로|이에요|입니다|이었|이다|이며|이고|이라|에서|에|의|은|이|을|과|도|만|부터|까지|처럼|보다|마다|들|인|로)"
+        r"(?:는|도|만|의|서)?)?(?:(?![가-힣])|(?<=이었))")
+# '새 판을 짜다'처럼 굳은 표현과 물건의 판은 둡니다.
+_PAN_IDIOM = re.compile(r"\s*(?:짜|짠|짤|짰|깔|깐|벌|키우|키웠|뒤집|흔들)")
+_PAN_THING = re.compile(r"계란|달걀|피자|도마|지각|맨틀|나무|유리|철판")
+_PAN_GAME = re.compile(r"게임|경기(?![도침])|승부|대국|바둑|체스|화투|고스톱|윷놀이|도박|베팅|라운드|승패|이겼|비겼|(?<![가-힣])졌")
+# '라운드'는 받침이 없어 조사가 달라집니다.
+_PAN_OPEN = (("으로", "로"), ("이에요", "예요"), ("이었", "였"), ("이다", "다"), ("이며", "며"), ("이고", "고"),
+             ("이라", "라"), ("은", "는"), ("이", "가"), ("을", "를"), ("과", "와"))
+
+
+def _pan_around(m: "re.Match[str]", ctx: Ctx) -> "tuple[str, str]":
+    """같은 문장에서 '판' 앞뒤의 60자."""
+    before = re.split(r"[.!?\n]", ctx.masked[max(0, m.start() - 60):m.start()])[-1]
+    return before, re.split(r"[.!?\n]", ctx.masked[m.end():m.end() + 60])[0]
+
+
+def pan_guard(m: "re.Match[str]", ctx: Ctx) -> bool:
+    before, after = _pan_around(m, ctx)
+    return fx.not_mentioned(m, ctx) and not _PAN_IDIOM.match(after) and not _PAN_THING.search(before + after)
+
+
+def pan_word(m: "re.Match[str]", ctx: Ctx) -> str:
+    """'판'을 '버전'으로, 게임이나 승부 이야기면 '라운드'로 바꿉니다."""
+    before, after = _pan_around(m, ctx)
+    josa, word = m["josa"] or "", "버전"
+    if _PAN_GAME.search(before + m.group(0) + after):
+        word = "라운드"
+        for closed, opened in _PAN_OPEN:
+            if josa.startswith(closed):
+                josa = opened + josa[len(closed):]
+                break
+    head = m["det"] or (" " if m["gap"] is not None else "")
+    return head + word + josa
+
+
 RULES = [
+    R("ko.tic.pan-version", "ko", "vocab", "B", _PAN,
+      "'새 판', '이전 판'. 버전이나 회차를 '판'이라고 부른다. '버전', '라운드'로 쓴다.",
+      w=0.5, tier="standard", repl=pan_word, guard=pan_guard, sugg="'버전'이나 '라운드'처럼 무엇을 센 것인지 드러나는 말로 쓴다."),
     R("ko.tic.surface", "ko", "vocab", "B", _sent("표면", _PHYS_SURFACE),
       "'표면'. 땅이나 물체의 겉면이 아닌 곳에서 '문제의 표면', '표면 위로 드러난다'처럼 겉이나 드러난 부분을 가리킨다.",
       w=0.5, sugg="'겉', '일부', '눈에 띄는 부분'이나 구체적인 대상으로 쓴다."),
@@ -165,11 +244,9 @@ RULES = [
       r"(?:^|(?<=[.!?]\s))(?:하나는|둘은|셋은|하나로는|둘째로는)(?![가-힣])",
       "'첫 줄', '둘째 줄', '하나는', '둘은'처럼 번호를 매겨 항목을 짚는다.", w=0.45,
       sugg="번호를 빼고 각 항목이 무엇인지 이름으로 쓴다."),
-    R("ko.tic.section-word", "ko", "vocab", "B",
-      _sent(r"(?<![가-힣\d])(?:이|그|각|해당|본|다음|앞|뒤|위|아래|있는|쓰인|담긴|나온|다룬|적힌|\d+)\s*절"
-            r"(?:은|는|이|을|를|에서는|에서|에는|에|의|과|와|도|으로|로|만)?" + KE, _SECTION_NOT),
-      "'절'. 문서의 부분이나 문법의 한 덩어리를 '절'이라는 학술 용어로 가리킨다('이 절에서는', '있는 절은').",
-      w=0.5, sugg="'부분', '항목'이나 제목을 직접 쓰고, 문법이면 '문장 토막'처럼 풀어 쓴다."),
+    R("ko.tic.section-word", "ko", "vocab", "B", _sent(_SECTION_TERM, _SECTION_NOT),
+      "'절'. 문서의 한 부분을 '절'이라고 부른다('이 절에서는', '3절 참고'). '문단'으로 쓴다.",
+      w=0.5, tier="safe", repl=section_word, sugg="'문단'으로 쓴다. 문장의 한 마디를 말하면 '앞부분', '뒷부분'처럼 쓴다."),
     R("ko.tic.a-set", "ko", "vocab", "B",
       _sent(r"(?<![가-힣\d])(?:한|두|세|석|네|넉|다섯|여섯|일곱|여덟|아홉|열|\d+)\s*벌(?:을|이|은|는|로|의|도|과|와|씩)?" + KE,
             _CLOTHES),

@@ -8,8 +8,27 @@ from .build import R
 
 TAIL = r"[^.!?\n]*[.!?]"          # 문장 끝까지
 
+# Boilerplate hedges tacked onto the very end. Only forms that name no object are removed.
+_EN_CLOSING = (
+    r"(?:(?<=[.!?])[ \t\n]+|(?<=\n)[ \t]*|\A[ \t]*)(?:(?:(?:that said|however|please note that|note that|note|disclaimer)[,:]? +)?(?:"
+    r"i (?:have not|haven't|did not|didn't) (?:actually |independently )?"
+    r"(?:verif(?:y|ied)|test(?:ed)?|check(?:ed)?|compared?|confirm(?:ed)?)(?: (?:this|these|it|them|that))?"
+    r"|(?:this|these|the above) (?:has|have) not been (?:independently )?(?:verified|tested|confirmed)"
+    r"|(?:this|the above|results?) (?:may|might) (?:not be (?:fully |entirely )?accurate|vary)"
+    r"|please (?:verify|double-check|confirm)(?: (?:this|these))?(?: independently)?"
+    r"|take (?:this|it) with a grain of salt"
+    r"|(?:this is )?for (?:informational|reference) purposes only"
+    r")[.!]?[ \t\n]*){1,4}\Z")
+
+
+def _not_an_answer(m, ctx) -> bool:
+    return not ctx.masked[max(0, m.start() - 6):m.start()].rstrip().lower().endswith(("no.", "yes."))
+
+
 RULES = [
-    # ---- 챗봇 잔재 (대화체 인사, 서두, 맺음)
+    R("en.residue.closing-disclaimer", "en", "residue", "A", _EN_CLOSING,
+      "Boilerplate disclaimer tacked onto the end.", tier="standard", repl="", guard=_not_an_answer,
+      sugg="Delete it."),
     R("en.residue.opener", "en", "residue", "A",
       r"^([ \t]*(?:[-*\u2022][ \t]+)?)(?:certainly|sure|absolutely|of course|definitely|sure thing)[!.,][ \t]+(?=[A-Z])",
       "Paragraph opens with a chatbot acknowledgement.", tier="standard", repl=r"\1",

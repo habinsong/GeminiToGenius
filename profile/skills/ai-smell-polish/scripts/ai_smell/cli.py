@@ -50,22 +50,44 @@ def cmd_analyze(args) -> int:
     return 1 if args.fail_above is not None and a.score > args.fail_above else 0
 
 
+def _backup(path: str) -> str:
+    """이미 있는 백업은 덮어쓰지 않는다. 처음 원문이 남아야 되돌릴 수 있다."""
+    number = 0
+    while True:
+        target = f"{path}.bak" if number == 0 else f"{path}.bak{number}"
+        try:
+            with open(path, "rb") as source, open(target, "xb") as copy:
+                shutil.copyfileobj(source, copy)
+            return target
+        except FileExistsError:
+            number += 1
+
+
 def cmd_polish(args) -> int:
+    if args.format == "json" and (args.in_place or args.out):
+        _out("오류: --format json은 --in-place, --out과 함께 쓸 수 없습니다.", sys.stderr)
+        return 2
+    if args.in_place:
+        if not args.path or args.path == "-" or args.text is not None:
+            _out("오류: --in-place는 파일 경로가 필요하고 --text와 함께 쓸 수 없습니다.", sys.stderr)
+            return 2
+        with open(args.path, "rb") as fh:
+            fh.read().decode("utf-8")                  # UTF-8이 아니면 덮어쓰기 전에 멈춥니다(ValueError)
     text = read_input(args.path, args.text)
-    res = polish(text, tier=args.tier, genre=args.genre, lang=args.lang, ban=_ban(args))
+    res = polish(text, tier=args.tier, genre=args.genre, lang=args.lang, ban=_ban(args), register=args.register)
     ver = verify(res.original, res.text, genre=args.genre, lang=args.lang)
     summary = report.render_polish_summary(res, ver, args.ui)
     if args.format == "json":
         _out(json.dumps(report.polish_dict(res, ver), ensure_ascii=False, indent=2))
         return 1 if ver.status == "FAIL" else 0
     if args.in_place:
-        if not args.path or args.path == "-":
-            _out("오류: --in-place는 파일 경로가 필요합니다.", sys.stderr)
-            return 2
-        shutil.copyfile(args.path, args.path + ".bak")
+        if ver.status == "FAIL":
+            _out(summary + "\n  대조 검증이 FAIL이라 파일을 고치지 않았습니다.", sys.stderr)
+            return 1
+        backup = _backup(args.path)
         with open(args.path, "w", encoding="utf-8", newline="") as fh:
             fh.write(res.output)
-        _out(summary + f"\n  원본은 {args.path}.bak 으로 보관했습니다.")
+        _out(summary + f"\n  원본은 {backup} 으로 보관했습니다.")
     elif args.out:
         with open(args.out, "w", encoding="utf-8", newline="") as fh:
             fh.write(res.output)
@@ -98,7 +120,8 @@ def cmd_prompt(args) -> int:
     text = read_input(args.path, args.text)
     base = text
     if not args.no_polish:
-        base = polish(text, tier=args.tier, genre=args.genre, lang=args.lang, ban=_ban(args)).text
+        base = polish(text, tier=args.tier, genre=args.genre, lang=args.lang, ban=_ban(args),
+                      register=args.register).text
     a = analyze(base, genre=args.genre, lang=args.lang, ban=_ban(args))
     voice = read_input(args.voice, None) if args.voice else ""
     _out(build_prompt(base, a, ui=args.prompt_lang, target=args.target, voice=voice))
@@ -151,6 +174,9 @@ def cmd_version(args) -> int:
     return 0
 
 
+REGISTER_HELP = "말투. auto: 합니다체 글에 섞인 해요체만 바꿈, formal: 해요체를 모두 합니다체로, keep: 그대로"
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="ai-smell", description="AI 냄새 측정기: 한국어·영어 윤문 엔진 (측정 + 교정문 출력)")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -168,6 +194,7 @@ def build_parser() -> argparse.ArgumentParser:
     _common(c)
     c.add_argument("--tier", choices=("safe", "standard", "strong"), default="standard",
                    help="safe: 글자만 정리, standard: 군더더기·잔재 삭제, strong: 뜻이 조금 달라질 수 있는 교정 포함")
+    c.add_argument("--register", choices=("auto", "formal", "keep"), default="auto", help=REGISTER_HELP)
     c.add_argument("--out", help="교정문을 파일로 쓴다(요약은 표준 출력)")
     c.add_argument("--in-place", action="store_true", help="입력 파일을 덮어쓴다(.bak 백업)")
     c.add_argument("--diff", action="store_true", help="교정문 대신 통합 diff를 출력한다")
@@ -188,6 +215,7 @@ def build_parser() -> argparse.ArgumentParser:
     _common(r)
     r.add_argument("--tier", choices=("safe", "standard", "strong"), default="standard")
     r.add_argument("--target", choices=("generic", "claude", "gpt", "gemini"), default="generic")
+    r.add_argument("--register", choices=("auto", "formal", "keep"), default="auto", help=REGISTER_HELP)
     r.add_argument("--prompt-lang", choices=("", "ko", "en"), default="", help="프롬프트 언어(기본: 글의 언어)")
     r.add_argument("--voice", metavar="표본파일", help="필자가 쓴 글 표본. 문체 수치를 프롬프트에 싣는다")
     r.add_argument("--no-polish", action="store_true", help="자동 교정 없이 원문 그대로 프롬프트에 싣는다")

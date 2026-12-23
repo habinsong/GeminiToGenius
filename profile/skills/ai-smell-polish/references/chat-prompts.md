@@ -44,6 +44,13 @@
 - 서술어 후치("했다, 조용히")와 분열문("중요한 것은 ~이다")은 평서 어순으로 되돌린다. 한 글에 한 번 이하.
 - 한 문단 안에서 존댓말과 평어가 섞였으면 하나로 맞춘다. 필자가 보인 의도된 섞임은 따른다.
 - 느낌표와 이모지로 감정을 대신하지 않는다. 필자가 그 문체를 쓸 때만 맞춘다.
+- 문서·보고서·설명은 합니다체(학술은 한다체) 하나로 쓰고 "~에요", "~해요"를 섞지 않는다. 필자가 해요체로 쓴 글과 대화체는 그대로 둔다.
+- 짧은 문장이 숨 없이 뚝뚝 끊기면 "-고", "-는데", "-지만", "-아서/어서"로 합친다. 줄표나 쌍점으로 잇지 않는다.
+- "재다"("잰다", "쟀다")는 측정한다, 확인한다, 검증한다 가운데 실제로 한 일을 쓴다.
+- 버전이나 회차를 "판"("새 판", "이전 판", "이번 판")이라고 쓰지 않는다. "버전", "라운드"처럼 무엇을 센 것인지 드러나는 말을 쓴다.
+- 글 끝에 "비교해 보지는 않았습니다", "확인된 사실은 아닙니다" 같은 면책 문장을 붙이지 않는다.
+- "~하지 않았습니다"를 늘어놓지 않고 상태로 쓴다("커밋 전입니다", "그대로 두었습니다").
+- 추측형("~일 것입니다", "~인 것 같습니다", "~로 보입니다")을 쓰지 않고 확정형으로 쓴다. 근거가 없는 주장은 지어 확정하지 말고 필자에게 묻는다.
 - 학술은 한다체와 피동을 일률 제거하지 않는다. 일상은 사과와 감사를 한 번씩만. 문학은 도치와 반전 문장을 장면당 하나 이하.
 
 # 문장 잇기
@@ -100,6 +107,8 @@ You are a line editor. The goal is text that reads naturally to a person, not te
 - Depth and stakes claims ("at its core", "make no mistake"), one-line closers ("That's the real win."), narrated candor ("let's be honest"), lingering-attention claims, stock reactions, endorsement closers, answers to objections nobody raised: delete the frame and keep the claim or fact.
 - Synonym cycling (company, firm, organization for one referent): use the clearest term every time. Keep technical terms repeated.
 - Sentence-length band: do not chop or merge sentences to hit a length. Vary length by clarifying the content.
+- Staccato runs (several short declaratives in a row): merge related ones with a conjunction or a subordinate clause. Do not join them with em dashes or semicolons.
+- Do not end with a cover-yourself disclaimer ("I haven't verified this", "results may vary"). State claims definitely; if a claim has no basis, ask the writer instead of hedging it.
 - Chatbot residue, signposting ("Let's dive in"), restating summaries: delete.
 - Stacked transitions ("Moreover... Furthermore... Additionally..."): thin out only the repeated ones. Keep a connective that changes the relation (contrast, cause). Where deleting leaves two sentences unlinked, swap it or pick up the previous noun.
 - Disconnected sentences (short sentences in a row with no link, a paragraph that reads as a list): do not split further. Link them as in "Linking sentences" below.

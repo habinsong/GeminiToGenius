@@ -10,55 +10,71 @@ from typing import Optional
 
 from .model import Ctx
 
-_DEOHADA_VERBS = {
-    "더하다": {"깊이": "더 깊게 하다", "가치": "높이다", "힘": "보태다", "매력": "살리다", "생기": "불어넣다",
-             "활력": "불어넣다", "의미": "살리다", "재미": "붙이다", "온기": "불어넣다", "풍미": "돋우다", "특별함": "주다"},
-    "더한다": {"깊이": "더 깊게 한다", "가치": "높인다", "힘": "보탠다", "매력": "살린다", "생기": "불어넣는다",
-             "활력": "불어넣는다", "의미": "살린다", "재미": "붙인다", "온기": "불어넣는다", "풍미": "돋운다", "특별함": "준다"},
-    "더하고": {"깊이": "더 깊게 하고", "가치": "높이고", "힘": "보태고", "매력": "살리고", "생기": "불어넣고",
-             "활력": "불어넣고", "의미": "살리고", "재미": "붙이고", "온기": "불어넣고", "풍미": "돋우고", "특별함": "주고"},
-    "더하며": {"깊이": "넓히며", "가치": "높이며", "힘": "보태며", "매력": "살리며", "생기": "불어넣으며",
-             "활력": "불어넣으며", "의미": "살리며", "재미": "붙이며", "온기": "불어넣으며", "풍미": "돋우며", "특별함": "주며"},
-    "더했다": {"깊이": "더 깊게 했다", "가치": "높였다", "힘": "보탰다", "매력": "살렸다", "생기": "불어넣었다",
-             "활력": "불어넣었다", "의미": "살렸다", "재미": "붙였다", "온기": "불어넣었다", "풍미": "돋웠다", "특별함": "주었다"},
-    "더해":   {"깊이": "넓혀", "가치": "높여", "힘": "보태", "매력": "살려", "생기": "불어넣어",
-             "활력": "불어넣어", "의미": "살려", "재미": "붙여", "온기": "불어넣어", "풍미": "돋워", "특별함": "주어"},
-    "더하여": {"깊이": "넓혀", "가치": "높여", "힘": "보태어", "매력": "살려", "생기": "불어넣어",
-             "활력": "불어넣어", "의미": "살려", "재미": "붙여", "온기": "불어넣어", "풍미": "돋워", "특별함": "주어"},
-}
+# 앞의 '~에'와 함께 써도 문장이 서는 동사만 씁니다. '높이다'·'살리다'로 바꾸면 "서사에 가치를 높인다"처럼 비문이 됩니다.
+_BOTAE = {"더하다": "보태다", "더한다": "보탠다", "더하고": "보태고", "더하며": "보태며", "더했다": "보탰다",
+          "더해": "보태", "더하여": "보태어"}
+_BULEO = {"더하다": "불어넣다", "더한다": "불어넣는다", "더하고": "불어넣고", "더하며": "불어넣으며",
+          "더했다": "불어넣었다", "더해": "불어넣어", "더하여": "불어넣어"}
 
 
 def deohada(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
-    """'가치를 더하다' -> '가치를 높이다', '깊이를 더한다' -> '더 깊게 한다'."""
+    """'가치를 더한다' -> '가치를 보탠다'. '깊이'와 표에 없는 활용형은 문장을 다시 짜야 하므로 고치지 않습니다."""
     noun = m.group("noun")
-    part = m.group("part")
-    v = m.group("v")
-    table = _DEOHADA_VERBS.get(v, {})
-    rep = table.get(noun)
-    if rep:
-        if rep.startswith("더 "):
-            return rep
-        return f"{noun}{part} {rep}"
-    fallback_map = {
-        "더하다": "보태다", "더한다": "보탠다", "더하고": "보태고", "더하며": "보태며",
-        "더했다": "보탰다", "더해": "보태", "더하여": "보태어",
-    }
-    fb = fallback_map.get(v, "보태다")
-    return f"{noun}{part} {fb}"
+    if noun == "깊이":
+        return None
+    verb = (_BULEO if noun in ("생기", "활력", "온기") else _BOTAE).get(m.group("v"))
+    return None if verb is None else f"{noun}{m.group('part')} {verb}"
 
 
-_JAEDA_MAP = {
-    "잰다": "비교한다", "잰": "비교한", "재고": "비교하고", "재어": "비교하여",
-    "재며": "비교하며", "재는": "비교하는", "재다": "비교하다", "잽니다": "비교합니다",
-}
+# '재다'의 활용형. 측정 말고 다른 뜻인 '재우다(고기를 재다)', '장전하다', '으스대다', 재(灰)·재고·재기는 건드리지 않습니다.
+_JAE_HOMONYM = re.compile(r"(?<![가-힣])(?:양념|간장|소금|설탕|고기|갈비|불고기|김치|생선|꿀|술|총알|탄환|실탄|화약|"
+                          r"너무|자꾸|그만|되게|엄청|이리저리|요리조리|잘난\s*척)[가-힣\s]{0,8}$")
+_JAE_ADV = r"(?:(?:직접|먼저|다시|실제로|정확히|한\s?번)\s*)?"
+_JAE_WHETHER = r"(?:(?:[는인은을할될른큰]지|[했됐였었았있없]는지)(?:를|도)?|여부를?)"
+_JAE_LEAD = re.compile(rf"(?:[을를]|{_JAE_WHETHER}|(?<![가-힣])(?:시간|성능|길이|크기|지연|속도|정확도|오류율|비율|점수|격차|효과|"
+                       rf"품질|용량|거리|온도|무게|수치|값)(?:은|는|이|가|도|만)?)\s*{_JAE_ADV}$")
+_JAE_CONFIRM = re.compile(rf"{_JAE_WHETHER}\s*{_JAE_ADV}$")
+_JAE_VERIFY = re.compile(r"(?:가설|정확성|타당성|신뢰성|유효성|정합성|무결성|동작)(?:을|를)\s[^,]{0,20}$")
+_JAE_AMBIGUOUS = frozenset("재다 재고 재는 재는지 재기 재지 재요 재야 재도 재서 재면 재며 잰".split())
+
+
+def _jae_before(m: "re.Match[str]", ctx: Ctx) -> str:
+    """같은 문장에서 '재다' 앞에 온 40자. 무엇을 재는지 여기서 가립니다."""
+    head = ctx.masked[max(0, m.start() - 40):m.start()]
+    return re.split(r"[.!?\n]", head)[-1]
+
+
+def not_mentioned(m: "re.Match[str]", ctx: Ctx) -> bool:
+    """따옴표 안에 든 말은 낱말 자체를 말하는 자리라 고치지 않습니다."""
+    # 따옴표로 든 말은 짧으므로 같은 줄의 앞 200자만 봅니다. 긴 한 줄에서도 시간이 늘지 않습니다.
+    head = ctx.masked[max(0, m.start() - 200):m.start()].rsplit("\n", 1)[-1]
+    return not (head.count("'") % 2 or head.count('"') % 2 or head.count("‘") > head.count("’")
+                or head.count("“") > head.count("”"))
+
+
+def jae_guard(m: "re.Match[str]", ctx: Ctx) -> bool:
+    before, found = _jae_before(m, ctx), m.group(0)
+    if not not_mentioned(m, ctx) or _JAE_HOMONYM.search(before):
+        return False
+    if found == "재지" and not re.match(r"\s*(?:않|못)", ctx.masked[m.end():m.end() + 4]):
+        return False                                   # '너무 재지 마'는 으스대지 말라는 뜻입니다
+    if found in _JAE_AMBIGUOUS or (found.startswith("재보") and " " not in found):
+        return bool(_JAE_LEAD.search(before))          # '재보고', '재고 관리'처럼 다른 낱말일 수 있습니다
+    return True
 
 
 def jaeda(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
-    """'오류율을 잰다' -> '오류율을 비교한다'."""
-    lead = m.group("lead") or ""
-    v = m.group("v")
-    rep = _JAEDA_MAP.get(v, "비교한다")
-    return lead + rep
+    """'오류율을 쟀다' -> '오류율을 측정했다'. '…인지 잰다'는 '확인', 가설·정확성은 '검증'으로 씁니다."""
+    before, v = _jae_before(m, ctx), m.group(0)
+    verb = "확인" if _JAE_CONFIRM.search(before) else "검증" if _JAE_VERIFY.search(before) else "측정"
+    head = {"쟀": "했", "잽": "합", "잰": "한", "잴": "할"}.get(v[0])
+    if head:
+        return verb + head + v[1:]
+    if v.startswith("재어"):
+        return verb + "해" + v[2:]
+    rest = v[1:]
+    plain = rest[:1] in ("", " ", "서", "야", "도", "요", "보", "본", "봅", "봤", "봐", "볼")
+    return verb + ("해" if plain else "하") + rest
 
 
 _JJAK_MAP = {
@@ -76,7 +92,7 @@ def jjak(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
     """'짝지어' -> '맞추어', '짝을 이루어' -> '함께'."""
     raw = m.group(0)
     norm = re.sub(r"\s+", " ", raw.strip())
-    return _JJAK_MAP.get(norm, _JJAK_MAP.get(raw, "맞추어"))
+    return _JJAK_MAP.get(norm)
 
 
 _SSANG_MAP = {
@@ -91,7 +107,7 @@ def ssang(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
     """'쌍을 이루어' -> '함께', '쌍으로' -> '둘씩'."""
     raw = m.group(0)
     norm = re.sub(r"\s+", " ", raw.strip())
-    return _SSANG_MAP.get(norm, _SSANG_MAP.get(raw, "함께"))
+    return _SSANG_MAP.get(norm)
 
 
 _SINHO_PRED_MAP = {
@@ -132,7 +148,7 @@ def sinho(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
         return rep + p
     raw = m.group("w")
     norm = re.sub(r"\s+", " ", raw.strip())
-    return _SINHO_PRED_MAP.get(norm, _SINHO_PRED_MAP.get(raw, "단서가 된다"))
+    return _SINHO_PRED_MAP.get(norm)
 
 
 _JEONPA_END = {
@@ -146,7 +162,8 @@ def jeonpa(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
     """'지식을 전파한다' -> '지식을 전달한다', '문화가 전파되었다' -> '문화가 퍼졌다'."""
     lead = m.group("lead") or ""
     end = m.group("end")
-    return lead + _JEONPA_END.get(end, "전달한다")
+    rep = _JEONPA_END.get(end)
+    return None if rep is None else lead + rep
 
 
 def jadong(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
@@ -199,13 +216,7 @@ def mildo(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
         else:
             p = part
         return rep + p
-    if gd.get("v"):
-        v = gd["v"]
-        if v.startswith("높이"):
-            end = v[2:]
-            return "짜임새를 갖추" + end
-        return "짜임새가 있다"
-    return "짜임새"
+    return None
 
 
 _BAKDA_MAP = {
@@ -223,4 +234,4 @@ def bakda(m: "re.Match[str]", ctx: Ctx) -> Optional[str]:
     """'값을 박아 넣는다' -> '값을 직접 넣는다', '박아 둔다' -> '적어 둔다'."""
     raw = m.group("w")
     norm = re.sub(r"\s+", " ", raw.strip())
-    return _BAKDA_MAP.get(norm, _BAKDA_MAP.get(raw, "직접 넣는다"))
+    return _BAKDA_MAP.get(norm)

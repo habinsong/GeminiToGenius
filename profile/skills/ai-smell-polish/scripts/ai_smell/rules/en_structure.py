@@ -89,6 +89,6 @@ RULES = [
     # ---- 10개 상투 개념 대응
     R("en.structure.paired-with", "en", "structure", "B",
       r"\b(?:paired with|coupled with|hand in hand with|two sides of the same coin)\b",
-      "Overused coupling phrase.", tier="standard", repl=fx.en_paired_with,
+      "Overused coupling phrase.", tier="strong", repl=fx.en_paired_with,
       sugg="Use 'with' or state the concrete relationship directly."),
 ]

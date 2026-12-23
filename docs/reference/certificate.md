@@ -25,7 +25,7 @@ python3 "$GTG" replay --certificate .gtg/certificate.json --workspace .
 | `invalid` | 1 | 다시 실행한 검증이 실패했습니다. 증명서가 현재 작업공간 상태를 뒷받침하지 못합니다. |
 | `inconclusive` | 2 | 명령은 같은 결과로 다시 실행됐으나 관측할 수 없는 파일 등 때문에 미확인 범위가 남았습니다. |
 
-`inconclusive`는 성공(`pass`)과 별개의 판정입니다. 파일 내용이 바뀌어 같은 결과를 얻지 못하면 `reason: "fingerprint"` 사유를 기록합니다.
+`inconclusive`는 성공(`pass`)과 별개의 판정입니다. 파일 내용이 바뀌어 같은 결과를 얻지 못하면 `reason: "fingerprint"`, 다시 실행했는데 시험이 하나도 돌지 않으면 `reason: "no_tests"`를 기록합니다.
 
 증명서에 기록된 원래 작업공간과 다른 디렉터리에서 실행할 때는 명령 내용을 확인한 뒤 `--trust-commands` 플래그를 전달해야 합니다.
 

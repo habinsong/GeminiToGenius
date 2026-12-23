@@ -45,8 +45,9 @@ class LongScenarioTests(unittest.TestCase):
             (workspace / "note.json").write_text(json.dumps(note))
             self.assertEqual(call("checkpoint", task, "--note", "note.json")[0], 0)
             payload = {"session_id": "long-scenario", "cwd": str(workspace), "hook_event_name": "AfterAgent", "stop_hook_active": False}
-            for number in range(3):
-                _, response = call("hook", "gemini-cli", "AfterAgent", payload={**payload, "timestamp": str(number)})
+            call("hook", "gemini-cli", "AfterAgent", payload=payload)
+            # 되돌린 뒤에도 아무 것도 달라지지 않으면 상한 전에 멈춥니다.
+            _, response = call("hook", "gemini-cli", "AfterAgent", payload={**payload, "stop_hook_active": True})
             self.assertIs(response["continue"], False)
             _, paused = call("status", task)
             self.assertFalse(paused["verified"])

@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from bisect import bisect_left, bisect_right
+from dataclasses import dataclass, field, replace
+from itertools import accumulate
 from typing import List, Sequence, Tuple
 
+from . import flow, status
 from .detect import analyze
 from .model import TIER_RANK, Analysis, Edit
 
@@ -117,19 +120,56 @@ def tidy(text: str, sites: Sequence[int], *, lead_newlines: bool) -> str:
     return joined if lead_newlines else joined.lstrip("\n")
 
 
+def _shifts(edits: Sequence[Edit]) -> List[int]:
+    """교정안을 앞에서부터 적용할 때 글 길이가 달라지는 양의 누적값(첫 값은 0)."""
+    return list(accumulate((len(e.replacement) - (e.end - e.start) for e in edits), initial=0))
+
+
+def _to_original(found: Sequence[Edit], edits: Sequence[Edit]) -> List[Edit]:
+    """`edits`를 적용한 글에서 찾은 교정안의 위치를 적용 전 글의 위치로 돌립니다."""
+    shifts = _shifts(edits)
+    starts = [e.start + s for e, s in zip(edits, shifts)]          # 적용한 글에서 각 교정이 시작하는 자리
+
+    def origin(pos: int, end: bool) -> int:
+        i = (bisect_left if end else bisect_right)(starts, pos) - 1
+        if i < 0:
+            return pos
+        stop = starts[i] + len(edits[i].replacement)
+        if pos < stop or (end and pos == stop):
+            return edits[i].end if end else edits[i].start
+        return pos - shifts[i + 1]
+
+    return [replace(e, start=origin(e.start, False), end=origin(e.end, True)) for e in found]
+
+
 def polish(text: str, *, tier: str = "standard", genre: str = "general", lang: str = "auto",
-           ban=()) -> PolishResult:
+           ban=(), register: str = "auto") -> PolishResult:
     if tier not in TIER_RANK or tier == "none":
         raise ValueError(f"tier는 safe, standard, strong 중 하나여야 한다: {tier}")
     crlf = text.count("\r\n") * 2 > text.count("\n") > 0
     eol = "\r\n" if crlf else "\n"
     text = text.replace("\r\n", "\n") if crlf else text
     before = analyze(text, genre=genre, lang=lang, ban=ban)
-    edits, skipped = resolve(collect(before, tier))
+    # 낱말, 상태 표현, 문장 잇기 순서로 고칩니다. 뒤 단계는 앞에서 고친 글을 봐야 같은 어미를 두고 다투지 않습니다.
+    new, sites, edits, history, skipped = text, [], [], [], 0
+    for find in (lambda _: collect(before, tier),
+                 lambda t: status.edits(t, tier=tier, genre=genre),
+                 lambda t: flow.edits(t, tier=tier, genre=genre, register=register)):
+        found, clashes = resolve(sorted(find(new), key=lambda e: (e.start, -(e.end - e.start))))
+        skipped += clashes
+        if not found:
+            continue
+        ends, shifts = [e.end for e in found], _shifts(found)
+        new, more = apply(new, found)
+        sites = [s + shifts[bisect_right(ends, s)] for s in sites] + more
+        mapped = found
+        for earlier in reversed(history):
+            mapped = _to_original(mapped, earlier)
+        edits += mapped
+        history.append(found)
     if not edits:
         return PolishResult(text, text, tier, [], skipped, before, before,
                             ["이 단계에서 자동으로 고칠 것이 없다."], eol)
-    new, sites = apply(text, edits)
     new = tidy(new, sites, lead_newlines=text.startswith("\n"))
     new = new.rstrip("\n ") + ("\n" if text.endswith("\n") else "")
     if text.strip() and not new.strip():

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from gtg.hooks import handle
+from gtg.runner import execute
 from gtg.sessions import Sessions, key
 from gtg.spec import MAX_RESUMES, validate
 from gtg.store import Store
@@ -61,13 +62,18 @@ class HookBudgetTests(unittest.TestCase):
         self.assertEqual(self.stop(0)["decision"], "stop", "같은 턴의 같은 종료는 한 번만 처리합니다.")
         handle("antigravity", "PreInvocation", {"conversationId": "long-session",
                                                  "workspacePaths": [str(self.workspace)], "invocationNum": 0})
+        self.work(2)
         self.assertEqual(self.stop(0)["decision"], "continue")
         handle("antigravity", "PreInvocation", {"conversationId": "long-session",
                                                  "workspacePaths": [str(self.workspace)], "invocationNum": 0})
         self.assertIn("상한 2회", self.stop(0)["reason"], "재개 횟수는 턴이 바뀌어도 누적됩니다.")
 
+    def work(self, step):
+        (self.workspace / "source.py").write_text(f"value = {step}\n")
+
     def resumes_until_pause(self):
         for execution in range(MAX_RESUMES + 3):
+            self.work(execution)
             result = self.stop(execution)
             if result.get("decision") != "continue":
                 return execution, result
@@ -102,6 +108,7 @@ class HookBudgetTests(unittest.TestCase):
         self.addCleanup(second.close)
         Sessions(second).start(key("antigravity", "long-session"), other, spec(2))
         for execution in range(6):
+            self.work(execution)
             result = handle("antigravity", "Stop",
                             {"conversationId": "long-session", "workspacePaths": [str(self.workspace), str(other)],
                              "executionNum": execution, "fullyIdle": True, "terminationReason": "model_stop"})
@@ -109,6 +116,39 @@ class HookBudgetTests(unittest.TestCase):
                 self.assertEqual(execution, 2, "가장 작은 예산을 따릅니다.")
                 return
         self.fail("자동 재개가 멈추지 않았습니다.")
+
+
+class NoProgressTests(unittest.TestCase):
+    setUp, register, stop, work = HookBudgetTests.setUp, HookBudgetTests.register, HookBudgetTests.stop, HookBudgetTests.work
+
+    def test_a_resume_that_changed_nothing_is_not_repeated(self):
+        store = self.register(max_resumes=5)
+        self.assertEqual(self.stop(0)["decision"], "continue")
+        result = self.stop(1)
+        self.assertEqual(result["decision"], "stop")
+        self.assertIn("그대로", result["reason"])
+        link = Sessions(store).get(key("antigravity", "long-session"))
+        self.assertTrue(link["paused"])
+        self.assertEqual(link["retries"], 1)
+
+    def test_a_turn_that_did_not_touch_the_task_is_not_resumed(self):
+        """질문에 답만 한 턴까지 되돌리지 않습니다. 작업은 중단하지 않고 남겨 둡니다."""
+        store = self.register()
+        handle("antigravity", "PreInvocation", {"conversationId": "long-session",
+                                                 "workspacePaths": [str(self.workspace)], "invocationNum": 0})
+        self.assertEqual(self.stop(0), {"decision": "stop"})
+        link = Sessions(store).get(key("antigravity", "long-session"))
+        self.assertEqual((link["paused"], link["retries"]), (0, 0))
+
+    def test_editing_or_running_a_check_counts_as_progress(self):
+        store = self.register(max_resumes=5)
+        task = Sessions(store).get(key("antigravity", "long-session"))["task_id"]
+        self.assertEqual(self.stop(0)["decision"], "continue")
+        self.work(2)
+        self.assertEqual(self.stop(1)["decision"], "continue")
+        execute(store, task, "regression")
+        self.assertEqual(self.stop(2)["decision"], "continue")
+        self.assertEqual(self.stop(3)["decision"], "stop")
 
 
 class VerifyAllTests(unittest.TestCase):

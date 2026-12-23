@@ -15,7 +15,8 @@ from . import guards
 from .detect import analyze
 from .textutil import mask, protected_spans, sentence_spans
 
-NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*")
+# 한글 뒤에 붙은 숫자('총5개')도 센다. 라틴 글자 뒤(v2, x86)는 이름이라 뺀다.
+NUMBER = re.compile(r"(?<![A-Za-z0-9_.])\d+(?:[.,]\d+)*")
 URL = re.compile(r"https?://[^\s<>\"')\]]+")
 FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*\1[ \t]*$|\Z)", re.S | re.M)
 INLINE = re.compile(r"`[^`\n]+`")
@@ -123,7 +124,7 @@ def verify(original: str, revised: str, *, genre: str = "general", lang: str = "
     na, nb = numbers(original), numbers(revised)
     miss_n = sorted((na - nb).elements())
     add_n = sorted((nb - na).elements())
-    urls_a, urls_b = set(URL.findall(original)), set(URL.findall(revised))
+    urls_a, urls_b = ({u.rstrip(".,;:!?") for u in URL.findall(t)} for t in (original, revised))
     code_missing = [c for c in code_pieces(original) if c not in revised]
     quotes = [next(g for g in m.groups() if g) for m in QUOTE.finditer(original)]
     quotes_missing = [q for q in quotes if q not in revised]
@@ -131,8 +132,12 @@ def verify(original: str, revised: str, *, genre: str = "general", lang: str = "
     before, after = analyze(original, genre=genre, lang=lang), analyze(revised, genre=genre, lang=lang)
     ids_before = {f.rule_id for f in before.findings if f.weight > 0 and not f.shadowed}
     new_signals = sorted({f.rule_id for f in after.findings if f.weight > 0 and not f.shadowed} - ids_before)
-    cut_before = sum(1 for f in before.findings if f.category == "cohesion" and f.weight > 0 and not f.shadowed)
-    cut_after = sum(1 for f in after.findings if f.category == "cohesion" and f.weight > 0 and not f.shadowed)
+    # '-니다' 짧은 문장 신호는 문장을 쪼갠 흔적을 보는 것입니다. 문장 수가 늘지 않았으면 해요체를 합니다체로
+    # 맞춘 것만으로도 늘어나므로 빼고 셉니다.
+    split = after.sentences > before.sentences
+    cut_before, cut_after = (sum(1 for f in a.findings if f.category == "cohesion" and f.weight > 0 and not f.shadowed
+                                 and (split or not f.rule_id.startswith("ko.cohesion.nida")))
+                             for a in (before, after))
     rate = change_rate(original, revised)
     ratio = len(re.sub(r"\s", "", revised)) / max(1, len(re.sub(r"\s", "", original)))
     r = VerifyResult("PASS", round(rate, 3), round(ratio, 3), before.score, after.score,

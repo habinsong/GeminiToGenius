@@ -19,7 +19,7 @@ EMOJI_CLASS = ("[\U0001F300-\U0001FAFF\U0001F000-\U0001F2FF☀-➿⭐⬆⬅⬇"
 EMOJI = re.compile(EMOJI_CLASS)
 
 _PROTECT = [
-    re.compile(r"\A---\n.*?\n---[ \t]*(?:\n|\Z)", re.S),                # 앞머리(front matter)
+    re.compile(r"\A\ufeff?---\n.*?\n---[ \t]*(?:\n|\Z)", re.S),                # 앞머리(front matter)
     re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]*\1[ \t]*$|\Z)", re.S | re.M),  # 코드 울타리
     re.compile(r"`[^`\n]+`"),
     re.compile(r"https?://[^\s<>\"')\]]+"),
@@ -39,11 +39,13 @@ def read_input(path: Optional[str], text: Optional[str]) -> str:
     if text is not None:
         return text
     if path in (None, "-"):
-        return sys.stdin.read(MAX_BYTES)
-    with open(path, "rb") as fh:
-        raw = fh.read(MAX_BYTES + 1)
+        stream = getattr(sys.stdin, "buffer", None)
+        raw = stream.read(MAX_BYTES + 1) if stream else sys.stdin.read(MAX_BYTES + 1).encode("utf-8")
+    else:
+        with open(path, "rb") as fh:
+            raw = fh.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
-        raise ValueError(f"입력이 {MAX_BYTES}바이트를 넘는다: {path}")
+        raise ValueError(f"입력이 {MAX_BYTES}바이트를 넘는다: {path or '표준 입력'}")
     return raw.decode("utf-8", errors="replace")
 
 

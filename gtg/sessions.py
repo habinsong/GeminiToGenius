@@ -16,12 +16,13 @@ class Sessions:
         self.store = store
         self.db = store.connection
         # 훅은 모델 호출마다 실행될 수 있습니다. 구조가 이미 맞으면 쓰기 잠금을 잡지 않습니다.
-        if {"last_stop", "turn_open"} <= self._columns():
+        if {"last_stop", "turn_open", "signature"} <= self._columns():
             return
         self.db.execute("""CREATE TABLE IF NOT EXISTS sessions (
             key TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id),
             paused INTEGER NOT NULL DEFAULT 0, retries INTEGER NOT NULL DEFAULT 0,
-            last_event TEXT, reason TEXT NOT NULL DEFAULT '', last_stop TEXT, turn_open INTEGER DEFAULT 1
+            last_event TEXT, reason TEXT NOT NULL DEFAULT '', last_stop TEXT, turn_open INTEGER DEFAULT 1,
+            signature TEXT
         )""")
         self.db.commit()
         with self.db:
@@ -31,6 +32,8 @@ class Sessions:
                 self.db.execute("ALTER TABLE sessions ADD COLUMN last_stop TEXT")
             if "turn_open" not in columns:
                 self.db.execute("ALTER TABLE sessions ADD COLUMN turn_open INTEGER")
+            if "signature" not in columns:
+                self.db.execute("ALTER TABLE sessions ADD COLUMN signature TEXT")
 
     def _columns(self) -> set:
         return {row[1] for row in self.db.execute("PRAGMA table_info(sessions)")}
@@ -65,7 +68,7 @@ class Sessions:
             self.db.execute("INSERT INTO sessions(key, task_id, turn_open) VALUES (?, ?, 1) ON CONFLICT(key) DO NOTHING",
                             (session_key, task_id))
             if existing and existing["task_id"] != task_id:
-                self.db.execute("UPDATE sessions SET task_id=?, paused=0, retries=0, last_event=NULL, reason='', last_stop=NULL, turn_open=1 WHERE key=?",
+                self.db.execute("UPDATE sessions SET task_id=?, paused=0, retries=0, last_event=NULL, reason='', last_stop=NULL, turn_open=1, signature=NULL WHERE key=?",
                                 (task_id, session_key))
 
     def attach(self, session_key: str, task_id: str, workspace: Path, previous_host_stopped: bool = False):
@@ -93,7 +96,7 @@ class Sessions:
                             (task_id, session_key))
             if existing:
                 last_stop = existing["last_stop"] if existing["task_id"] == task_id else None
-                self.db.execute("UPDATE sessions SET task_id=?, paused=0, retries=0, last_event=NULL, reason='', last_stop=?, turn_open=1 WHERE key=?",
+                self.db.execute("UPDATE sessions SET task_id=?, paused=0, retries=0, last_event=NULL, reason='', last_stop=?, turn_open=1, signature=NULL WHERE key=?",
                                 (task_id, last_stop, session_key))
             else:
                 self.db.execute("INSERT INTO sessions(key, task_id, turn_open) VALUES (?, ?, 1)", (session_key, task_id))
@@ -128,6 +131,11 @@ class Sessions:
         with self.db:
             self.db.execute("UPDATE sessions SET turn_open=1, last_event=NULL WHERE key=?", (session_key,))
 
+    def remember(self, session_key: str, signature: str):
+        """턴을 시작할 때의 작업 상태입니다. 그대로 끝나면 이번 턴은 작업을 건드리지 않은 것입니다."""
+        with self.db:
+            self.db.execute("UPDATE sessions SET signature=? WHERE key=?", (signature, session_key))
+
     def pause(self, session_key: str, reason: str):
         if not reason.strip():
             raise ValueError("중단 이유가 필요합니다.")
@@ -147,14 +155,14 @@ class Sessions:
             if self.db.execute("SELECT 1 FROM sessions WHERE task_id=? AND key<>? AND paused=0",
                                (existing["task_id"], session_key)).fetchone():
                 raise ValueError("다른 세션에 연결된 작업입니다. 현재 연결을 확인한 뒤 attach로 선택하세요.")
-            self.db.execute("UPDATE sessions SET paused=0, retries=0, last_event=NULL, reason='', turn_open=1 WHERE key=?", (session_key,))
+            self.db.execute("UPDATE sessions SET paused=0, retries=0, last_event=NULL, reason='', turn_open=1, signature=NULL WHERE key=?", (session_key,))
 
-    def nudge(self, session_key: str, event_id: str, budget: int = DEFAULT_RESUMES) -> bool:
+    def nudge(self, session_key: str, event_id: str, budget: int = DEFAULT_RESUMES, signature: str | None = None) -> bool:
         # 중복 이벤트와 동시에 도착한 종료 요청도 한 번만 처리합니다.
         if type(budget) is not int or not 1 <= budget <= MAX_RESUMES:
             raise ValueError("자동 재개 예산이 올바르지 않습니다.")
         with self.db:
-            cursor = self.db.execute("""UPDATE sessions SET retries=retries+1, last_event=?, turn_open=1
+            cursor = self.db.execute("""UPDATE sessions SET retries=retries+1, last_event=?, turn_open=1, signature=?
                 WHERE key=? AND paused=0 AND retries<? AND (last_event IS NULL OR last_event<>?)""",
-                                     (event_id, session_key, budget, event_id))
+                                     (event_id, signature, session_key, budget, event_id))
             return cursor.rowcount == 1

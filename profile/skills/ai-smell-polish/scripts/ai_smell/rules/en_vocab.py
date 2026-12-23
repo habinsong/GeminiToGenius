@@ -1,7 +1,7 @@
 """영어: 과다 어휘. 등급 A는 독립된 정량 연구가 있는 낱말, B는 편집자 합의, C는 실무자 목록이다.
 
 낱말 하나는 AI의 증거가 못 된다. 그래서 흔한 낱말(C)은 군집(cluster)일 때만 센다.
-모델 세대마다 목록이 바뀐다(docs/research.md 2절). 낡은 항목은 규칙 파일에서 지우면 된다.
+모델 세대마다 목록이 바뀐다(docs/research.md 2문단). 낡은 항목은 규칙 파일에서 지우면 된다.
 """
 from __future__ import annotations
 
@@ -86,22 +86,22 @@ RULES = [
     R("en.vocab.gauge", "en", "vocab", "B",
       r"\bgaug(?:e|es|ed|ing)\s+(?:the\s+|its\s+|their\s+|our\s+)?"
       r"(?:impact|value|sentiment|reaction|mood|effectiveness|success)\b",
-      "Abstract measuring metaphor ('gauge the impact').", tier="standard", repl=fx.en_gauge,
+      "Abstract measuring metaphor ('gauge the impact').", tier="strong", repl=fx.en_gauge,
       sugg="Say 'assess', 'measure', or describe the concrete evaluation."),
     R("en.vocab.propagate", "en", "vocab", "B",
       r"\bpropagat(?:e|es|ed|ing)\s+(?:across|throughout)\b|\bdissemination\s+of\b",
-      "Pretentious spreading verb in prose.", tier="standard", repl=fx.en_propagate,
+      "Pretentious spreading verb in prose.", tier="strong", repl=fx.en_propagate,
       sugg="Use 'spread across' or 'distribution of'."),
     R("en.vocab.seamless-action", "en", "vocab", "B",
       r"\bseamlessly\s+(?:integrat|connect|sync|operat|blend)(?:e|es|ed|ing)\b|\bseamless\s+automation\b",
-      "Overused 'seamless' buzzword with verbs.", tier="standard", repl=fx.en_seamless_action,
+      "Overused 'seamless' buzzword with verbs.", tier="strong", repl=fx.en_seamless_action,
       sugg="Drop 'seamlessly' and keep the verb, or state the exact mechanism."),
     R("en.vocab.automatically", "en", "vocab", "B",
       r"\bautomatically\s+(?P<v>generat(?:e|es|ed|ing)|creat(?:e|es|ed|ing)|updat(?:e|es|ed|ing)|handl(?:e|es|ed|ing)|process(?:es|ed|ing)|execut(?:e|es|ed|ing)|appl(?:y|ies|ied|ying))\b",
-      "Unnecessary 'automatically' modifier.", tier="standard", repl=fx.en_automatically,
+      "Unnecessary 'automatically' modifier.", tier="strong", repl=fx.en_automatically,
       sugg="Drop 'automatically' and use the plain verb."),
     R("en.vocab.hardcode", "en", "vocab", "B",
       r"\bhardcod(?:e|es|ed|ing)\s+(?:directly\s+)?into\b|\bbaked\s+into\b",
-      "Slang verb for embedding or baking in.", tier="standard", repl=fx.en_hardcode,
+      "Slang verb for embedding or baking in.", tier="strong", repl=fx.en_hardcode,
       sugg="Use 'write into' or 'built into'."),
 ]

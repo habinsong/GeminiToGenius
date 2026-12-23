@@ -1,6 +1,6 @@
 """스킬과 에이전트 정의를 각 AI 도구의 폴더에 설치하고, 설치본이 도는지 확인한다. 표준 라이브러리만 쓴다.
 
-설치 위치는 Agent Skills 규격을 따른다(근거와 불확실한 점은 docs/design.md 6절):
+설치 위치는 Agent Skills 규격을 따른다(근거와 불확실한 점은 docs/design.md 6문단):
   Claude Code : .claude/skills/<이름>/SKILL.md, ~/.claude/skills/   (서브에이전트: .claude/agents/*.md)
   공통(Codex, Gemini CLI 등): .agents/skills/<이름>/, ~/.agents/skills/
   Gemini CLI  : .gemini/skills/<이름>/, ~/.gemini/skills/

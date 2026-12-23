@@ -1,7 +1,7 @@
 """문체 습관 항목. 정규식 한 줄로는 못 잡고 비율이나 빈도로 판단하는 것들.
 
 문서 전체에 걸린 항목은 길이 0인 구간(start == end)에 두어 다른 항목을 가리지도 가려지지도 않게 한다.
-근거와 약점은 docs/research.md 8절. 대부분 C등급이고, 비율 신호는 집단 통계라 개인 문체를 오탐할 수 있다.
+근거와 약점은 docs/research.md 8문단. 대부분 C등급이고, 비율 신호는 집단 통계라 개인 문체를 오탐할 수 있다.
 """
 from __future__ import annotations
 
@@ -272,7 +272,7 @@ def headings(masked: str, genre: str) -> List[Finding]:
     if len(generic) >= 3:
         out.append(_mk("any.structure.generic-headings", "structure", "C", generic[0][0], generic[0][0], 0.3, genre,
                        f"제목 {len(generic)}개가 내용 없는 정형 이름이다(개요, 요약, 결론 등).",
-                       sugg="제목에 그 절의 내용을 담는다.", text=generic[0][1]))
+                       sugg="제목에 그 문단의 내용을 담는다.", text=generic[0][1]))
     return out
 
 
@@ -299,6 +299,26 @@ def doc_register(masked: str, sents: Sequence[Span], paras: Sequence[Span], genr
                 f"문서 전체 {len(elig)}문장 중 {n}문장({n / len(elig):.0%})이 다른 말투다(합니다체와 평어).", lang="ko",
                 gmap={"literary": 0.3, "technical": 0.5},
                 sugg="문서 종류에 맞는 말투 하나로 맞춘다. 의도한 섞임이면 그대로 둔다.")]
+
+
+def haeyo_in_document(masked: str, sents: Sequence[Span], paras: Sequence[Span], genre: str) -> List[Finding]:
+    """합니다체 글에 해요체가 섞였거나, 기술·학술 문서를 해요체로 쓴 경우. `polish --register formal`로 맞춥니다."""
+    haeyo, formal = [], 0
+    for a, b in _starting_in(sents, _body(masked, paras)):
+        core = masked[a:b].rstrip(" .!?")
+        if re.search(r"[\"“”「」|]", core):
+            continue
+        if re.search(r"(?:니다|니까)$", core):
+            formal += 1
+        elif not masked[a:b].rstrip().endswith("?") and re.search(r"[가-힣](?<![필중개수주동민강담소세시])요$", core):
+            haeyo.append(a)
+    doc = genre in ("technical", "academic")
+    if not haeyo or genre in ("everyday", "literary") or not (formal >= 2 or (doc and len(haeyo) >= 2)):
+        return []
+    note = (f"합니다체 {formal}문장 사이에 해요체 {len(haeyo)}문장이 섞였다." if formal >= 2
+            else f"문서에 해요체 문장이 {len(haeyo)}개 있다.")
+    return [_mk("ko.register.haeyo", "rhythm", "B", haeyo[0], haeyo[0], 0.4, genre, note, lang="ko",
+                sugg="문서는 합니다체나 한다체 하나로 맞춘다(`polish --register formal`). 대화체로 정한 글이면 그대로 둔다.")]
 
 
 UNDEF_LABEL = re.compile(r"\b(?:[A-Z]{2,4}v\d+|[a-z]{1,4}\d{1,3}(?:-[a-z0-9]+){1,4}|[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}|"
@@ -359,7 +379,7 @@ def predicate_repeat(masked: str, sents: Sequence[Span], genre: str) -> List[Fin
             if same_in:
                 out.append(_mk("ko.rhythm.verb-restate", "rhythm", "C", a, b, 0.35, genre,
                                f"한 문장에서 '{last_root}'를 어미만 바꿔 되풀이한다.", lang="ko", text=seg[:40],
-                               sugg="앞 절은 다른 동사로 바꾸거나 한 번만 쓴다."))
+                               sugg="앞부분은 다른 동사로 바꾸거나 한 번만 쓴다."))
             elif last_root in prev_roots:
                 out.append(_mk("ko.rhythm.verb-restate", "rhythm", "C", a, b, 0.35, genre,
                                f"앞 문장에 나온 '{last_root}'를 어미만 바꿔 다시 쓴다.", lang="ko", text=seg[:40],
@@ -384,5 +404,5 @@ def signals(text: str, masked: str, sents: Sequence[Span], paras: Sequence[Span]
             synonym_cycling(masked, sents, paras, genre) + word_echo(masked, sents, paras, genre) + trace_word(masked, paras, genre) + self_reference(masked, genre) +
             rhythm_band(masked, sents, paras, genre) +
             punct_flat(masked, sents, paras, genre) + headings(masked, genre) +
-            doc_register(masked, sents, paras, genre) + opaque_labels(masked, genre) +
+            doc_register(masked, sents, paras, genre) + haeyo_in_document(masked, sents, paras, genre) + opaque_labels(masked, genre) +
             predicate_repeat(masked, sents, genre))

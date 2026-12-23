@@ -50,6 +50,10 @@ def evidence_item(root: Path, value: str) -> str:
     target = root / path
     if target.is_symlink() or not target.is_file():
         raise ValueError(f"근거 파일이 작업공간에 없습니다: {path.as_posix()}")
+    if line:
+        with target.open("rb") as stream:
+            if not any(number == int(line) for number, _ in enumerate(stream, 1)):
+                raise ValueError(f"근거 파일에 {line}번째 줄이 없습니다: {path.as_posix()}")
     return path.as_posix() + (f":{line}" if line else "")
 
 

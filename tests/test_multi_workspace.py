@@ -47,6 +47,7 @@ class MultiWorkspaceTests(unittest.TestCase):
 
     def test_order_changes_and_duplicates_do_not_reset_retry_budget(self):
         self.assertEqual(handle("antigravity", "Stop", self.payload)["decision"], "continue")
+        (self.roots[0] / "result.txt").write_text("changed")
         reordered = {**self.payload, "workspacePaths": list(reversed(self.payload["workspacePaths"])), "executionNum": 1}
         self.assertEqual(handle("antigravity", "Stop", reordered)["decision"], "continue")
         for store in self.stores:
