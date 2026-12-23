@@ -28,13 +28,15 @@
 | Polish engine (3.3.3) | The `ai-smell-polish` skill measures Korean and English text with 485 rules and 22 analyzers, fixes only the items that do not change meaning, and checks that numbers, quotes, URLs and code survived. The score is a density of style patterns, not the probability that an AI wrote the text. |
 | Lessons (3.1) | When a check exposes a repository-specific mistake, such as a function name the model made up, the model can record a one-line lesson with a file or URL as evidence. The next session sees the latest five at the start of its first turn. |
 
+On Antigravity the hooks also keep the context small. An injected notice stays in the conversation, so it is sent once and again only when it changes. Large build or test output (over 4,000 characters when it passed, 10,000 when it failed) that the model runs itself is summarised before it enters the conversation, and the full text is kept in the conversation's artifact folder (App 2.38.0 and CLI 1.5.22 or later). After a code edit with nothing run, a one-line reminder is added at most four times per turn, and a read-only `gtg-reviewer` subagent ships with the plugin for changes that are hard to undo.
+
 Hooks never call a model or start test suites on their own. Automatic resumption is capped at two retries by default so it does not burn your quota.
 
 ## Target models
 
-The 3.1.0 instructions were written with Gemini 4 Argon (public since 2026-10-13) and Gemini 3.8 Flash (public since 2026-09-02) in mind. Users report that both models, measured against their benchmark scores, invent how a codebase works, call unfinished code done, or break a constraint right after promising to follow it. GTG therefore asks the model to rely on check results and re-opened sources rather than its own account, and, following Google's Gemini prompting guidance, collects the prohibitions at the end of the rule file in concrete terms.
+GTG never branches on model names and does not change the model or thinking level the host chose. On paid personal plans Antigravity offers Gemini Neon, Carbon, Helium and Hydrogen plus Claude Sonnet 5.5 and Claude Opus 5.5; Gemini Argon and the 3.x models are Enterprise only. Neon and Helium default to High thinking, and they and Hydrogen add an Extra (`xhigh`) level ([official model docs](https://antigravity.google/docs/models), checked 2026-12-23).
 
-The execution core never branches on model names and does not change the model or thinking level the host chose. Google's documentation sets medium as the default thinking level for both models; the Argon guide recommends high for multi-file software work, while the 3.8 Flash guide recommends medium for complex code and agent tasks and high for hard multi-step reasoning. Gemini 4 Carbon, announced on 2026-10-28, is not generally available yet, so GTG assumes nothing about it. Whether these instructions actually reduce hallucination and overclaiming has not been measured.
+The maintainer advises against Gemini 3.8 Flash and Gemini 4 Hydrogen, especially for polishing text, because they were observed to ignore standing rules and invent content. Whether GTG's instructions reduce hallucination or overclaiming has not been measured, and Gemini Helium, released on 2026-12-18, has not been tried here.
 
 ## Installation
 
@@ -76,7 +78,7 @@ We ran four harnesses on the same cases, prompts and graders, 64 runs in total:
 
 **With and without GTG on the same model, the pass rates were identical, so these short tasks show no quality difference.** The model registered a task in only 5 of 16 runs, and in a harder follow-up that required running the code it registered none. Six of the seven auto-graded cases were passed by every arm, which means the suite does not discriminate much. The other two harnesses ran different base models, so the table does not rank the harnesses either.
 
-For 3.3.3, all 519 GTG unit and integration tests, the 230 tests of the polish engine and the 19 tests of the Korean style probe pass offline. No Gemini model was called. The engine's false-positive and detection rates on public corpora are in [its evaluation notes](../vendor/ai-smell-meter/docs/evaluation.md); this repository did not re-run that evaluation, and Korean text written by Gemini was not measured.
+For 3.3.3, all 399 GTG unit and integration tests, the 230 tests of the polish engine and the 19 tests of the Korean style probe pass offline. No Gemini model was called. The engine's false-positive and detection rates on public corpora are in [its evaluation notes](../vendor/ai-smell-meter/docs/evaluation.md); this repository did not re-run that evaluation, and Korean text written by Gemini was not measured.
 
 Details and sources are in the [3.1.0](verification/3.1.0.md), [3.2.0](verification/3.2.0.md) and [3.3.0](verification/3.3.0.md) verification notes, and what remains unchecked is in [Verification & Limits](verification/README.md).
 

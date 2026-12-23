@@ -1,7 +1,7 @@
 <!-- ai-smell-meter:begin -->
 ## 윤문 (AI 냄새 측정기)
 
-글을 윤문하거나 "AI 티를 빼 달라", "자연스럽게 다듬어 달라"는 요청을 받으면 `ai-smell-polish` 스킬(`.gemini/skills/ai-smell-polish/SKILL.md` 또는 `.agents/skills/ai-smell-polish/SKILL.md`)을 따른다. 스킬이 없으면 `AI 냄새 측정기/ai-smell-meter/`에서 `python3 install.py`를 실행해 스스로 설치한다.
+글을 윤문하거나 "AI 티를 빼 달라", "자연스럽게 다듬어 달라"는 요청을 받으면 `ai-smell-polish` 스킬(`.gemini/skills/ai-smell-polish/SKILL.md` 또는 `.agents/skills/ai-smell-polish/SKILL.md`)을 따른다. 스킬이 없으면 GTG 저장소의 `profile/skills/ai-smell-polish/scripts/ai-smell install`을 실행해 설치한다.
 
 ```bash
 S=.gemini/skills/ai-smell-polish/scripts/ai-smell   # 없으면 ~/.gemini/skills/... 또는 .agents/skills/...

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GeminiToGenius - 코드 실행 검증 엔진</title>
-  <meta name="description" content="AI가 작성한 코드를 실제로 구동하여 검증하는 정밀 도구">
+  <meta name="description" content="AI가 바꾼 코드를 등록한 빌드·시험으로 확인하는 Antigravity 하네스">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
   <!-- 0. Apple Top Ribbon Banner -->
   <div class="top-ribbon">
     <div class="ribbon-inner">
-      <span>GeminiToGenius 2026 정식 릴리즈. 로컬 격리 환경에서 외부 통신 없이 코드 동작을 직접 검증합니다.</span>
+      <span>GeminiToGenius. 등록한 빌드·시험 명령을 실제로 실행해 종료 코드와 파일 지문을 남깁니다.</span>
       <a href="guide.html" class="ribbon-link">설치 안내 &gt;</a>
     </div>
   </div>
@@ -34,7 +34,7 @@
         <li><a href="index.html" class="is-active">개요</a></li>
         <li><a href="features/execution.html">검증 엔진</a></li>
         <li><a href="reproduce.html">재현성</a></li>
-        <li><a href="features/sandbox.html">격리 샌드박스</a></li>
+        <li><a href="features/sandbox.html">실행 범위</a></li>
         <li><a href="features/coverage.html">테스트 범위</a></li>
         <li><a href="guide.html">시작하기</a></li>
       </ul>
@@ -68,7 +68,7 @@
       <div class="unit-header-group">
         <h1 class="unit-headline">GeminiToGenius</h1>
         <p class="unit-subhead">코드, 실행해서 검증합니다.</p>
-        <p class="unit-caption">오프라인 격리 검증 엔진 2026</p>
+        <p class="unit-caption">Antigravity·Gemini CLI용 검증 하네스</p>
         <div class="unit-cta-group">
           <a href="features/execution.html" class="btn-apple-solid">더 알아보기</a>
           <button id="heroCopyOutlineBtn" class="btn-apple-outline">명령어 복사</button>
@@ -80,7 +80,7 @@
       </div>
 
       <!-- Pro Hardware Specimen Monolith -->
-      <div class="specimen-monolith" aria-label="실시간 검증 상태 모놀리스">
+      <div class="specimen-monolith" aria-label="검증 흐름 예시">
         <div class="monolith-header">
           <div class="monolith-header-top">
             <div class="mac-traffic-lights" aria-hidden="true">
@@ -90,7 +90,7 @@
             </div>
             <div class="monolith-title">
               <span class="monolith-beacon"></span>
-              <span>검증 엔진 동작 중</span>
+              <span>예시 화면</span>
             </div>
           </div>
 
@@ -122,17 +122,17 @@
             <div class="execution-trace">
               <div class="trace-line">
                 <span class="trace-num">01</span>
-                <span class="trace-label">테스트 환경 격리</span>
+                <span class="trace-label">완료 조건 등록</span>
                 <span class="trace-badge">완료</span>
               </div>
               <div class="trace-line">
                 <span class="trace-num">02</span>
-                <span class="trace-label">대상 코드 구동</span>
+                <span class="trace-label">등록 명령 실행</span>
                 <span class="trace-badge pass">정상 작동</span>
               </div>
               <div class="trace-line">
                 <span class="trace-num">03</span>
-                <span class="trace-label">상태 변화 점검</span>
+                <span class="trace-label">파일 지문 대조</span>
                 <span class="trace-badge">완료</span>
               </div>
               <div class="trace-line">
@@ -150,19 +150,19 @@
                 <span class="proof-tag">검증 증명서</span>
                 <span class="proof-id">CERT-2026-GTG-01</span>
               </div>
-              <p class="proof-summary">로컬 격리 샌드박스에서 구동하여 무결성을 확인했습니다.</p>
+              <p class="proof-summary">실행한 명령, 종료 코드, 파일 지문을 파일 하나에 담습니다.</p>
               <div class="proof-grid">
                 <div class="proof-col">
-                  <span class="proof-k">실행 모드</span>
-                  <span class="proof-v">오프라인 격리</span>
+                  <span class="proof-k">기록 대상</span>
+                  <span class="proof-v">명령과 종료 코드</span>
                 </div>
                 <div class="proof-col">
-                  <span class="proof-k">외부 통신</span>
-                  <span class="proof-v">차단됨 (0 패킷)</span>
+                  <span class="proof-k">파일 지문</span>
+                  <span class="proof-v">SHA-256</span>
                 </div>
                 <div class="proof-col">
                   <span class="proof-k">검증 결과</span>
-                  <span class="proof-v pass">통과 확인</span>
+                  <span class="proof-v pass">종료 코드 0</span>
                 </div>
               </div>
             </div>
@@ -175,19 +175,19 @@
                 <span class="proof-tag">재현 사양</span>
                 <span class="proof-id">SPEC-REPLAY-v2</span>
               </div>
-              <p class="proof-summary">기록 파일 하나로 다른 컴퓨터에서도 동일한 실행 결과를 확인합니다.</p>
+              <p class="proof-summary">증명서에 적힌 명령을 다시 실행해 종료 코드와 파일 지문을 대조합니다.</p>
               <div class="proof-grid">
                 <div class="proof-col">
-                  <span class="proof-k">결과 일치도</span>
-                  <span class="proof-v pass">100% (변동 없음)</span>
+                  <span class="proof-k">판정</span>
+                  <span class="proof-v pass">pass·invalid·inconclusive</span>
                 </div>
                 <div class="proof-col">
                   <span class="proof-k">런타임 요구</span>
                   <span class="proof-v">Python 3.10+</span>
                 </div>
                 <div class="proof-col">
-                  <span class="proof-k">재현 속도</span>
-                  <span class="proof-v">0.02초 즉시 완료</span>
+                  <span class="proof-k">실행 방법</span>
+                  <span class="proof-v">replay 명령</span>
                 </div>
               </div>
             </div>
@@ -195,8 +195,8 @@
         </div>
 
         <div class="monolith-footer">
-          <span>로컬 환경에서 안전하게 실행</span>
-          <span>외부 통신 없이 검증</span>
+          <span>로컬에서 실행</span>
+          <span>모델 API 호출 없음</span>
         </div>
       </div>
     </div>
@@ -207,8 +207,8 @@
     <div class="unit-container">
       <div class="unit-header-group">
         <h2 class="unit-headline">결과 재현성</h2>
-        <p class="unit-subhead">어디서든 동일한 실행 결과.</p>
-        <p class="unit-caption">단 하나의 검증 기록 파일로 다른 환경에서도 완벽히 증명합니다.</p>
+        <p class="unit-subhead">증명서로 다시 확인합니다.</p>
+        <p class="unit-caption">증명서 파일과 작업 폴더만 있으면 같은 검사를 다시 실행해 볼 수 있습니다.</p>
         <div class="unit-cta-group">
           <a href="reproduce.html" class="btn-apple-solid">더 알아보기</a>
           <a href="workflow.html" class="btn-apple-outline">검증 절차 보기</a>
@@ -217,26 +217,26 @@
 
       <div class="light-specimen-card">
         <div class="light-card-top">
-          <span class="light-card-chip">재현 인증 완료</span>
-          <span class="light-card-hash">SHA-256: 8f9a2c...10d</span>
+          <span class="light-card-chip">replay 예시</span>
+          <span class="light-card-hash">SHA-256 지문</span>
         </div>
         <div class="light-card-body">
           <div class="light-stat">
-            <div class="light-stat-num">100%</div>
-            <div class="light-stat-label">실행 일치율</div>
+            <div class="light-stat-num">3</div>
+            <div class="light-stat-label">판정 종류</div>
           </div>
           <div class="light-stat">
-            <div class="light-stat-num">0건</div>
-            <div class="light-stat-label">환경별 결과 편차</div>
+            <div class="light-stat-num">0</div>
+            <div class="light-stat-label">필요한 외부 DB</div>
           </div>
           <div class="light-stat">
-            <div class="light-stat-num">0.02s</div>
-            <div class="light-stat-label">재현 검증 시간</div>
+            <div class="light-stat-num">256</div>
+            <div class="light-stat-label">비트 파일 해시</div>
           </div>
         </div>
         <div class="light-card-bottom">
           <span>기록 파일 포맷: JSON 표준 사양</span>
-          <span>플랫폼 독립적 재현 보장</span>
+          <span>macOS·Linux에서 다시 실행</span>
         </div>
       </div>
     </div>
@@ -246,9 +246,9 @@
   <section id="unit-sandbox" class="unit-wrapper unit-dark">
     <div class="unit-container">
       <div class="unit-header-group">
-        <h2 class="unit-headline">로컬 격리 샌드박스</h2>
-        <p class="unit-subhead">외부 통신 없이 안전하게.</p>
-        <p class="unit-caption">시스템 파일과 네트워크 접근을 원천 차단하여 안전하게 보호합니다.</p>
+        <h2 class="unit-headline">실행 범위와 권한</h2>
+        <p class="unit-subhead">GTG는 샌드박스가 아닙니다.</p>
+        <p class="unit-caption">검증 명령은 여러분의 사용자 권한과 환경 변수로 실행됩니다. 격리는 호스트의 샌드박스와 권한 설정이 맡습니다.</p>
         <div class="unit-cta-group">
           <a href="features/sandbox.html" class="btn-apple-solid">더 알아보기</a>
           <a href="https://github.com/habinsong/GeminiToGenius" target="_blank" rel="noopener" class="btn-apple-outline">저장소 방문</a>
@@ -262,20 +262,20 @@
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
             </svg>
           </div>
-          <div class="shield-status">격리 샌드박스 보호 중</div>
+          <div class="shield-status">호스트 설정을 따릅니다</div>
         </div>
         <div class="sandbox-grid">
           <div class="sandbox-item">
-            <div class="sandbox-item-title">외부 네트워크</div>
-            <div class="sandbox-item-state off">100% 차단됨</div>
+            <div class="sandbox-item-title">네트워크</div>
+            <div class="sandbox-item-state off">차단하지 않음</div>
           </div>
           <div class="sandbox-item">
-            <div class="sandbox-item-title">파일시스템 접근</div>
-            <div class="sandbox-item-state pass">작업 디렉토리 한정</div>
+            <div class="sandbox-item-title">파일 접근</div>
+            <div class="sandbox-item-state pass">사용자 권한</div>
           </div>
           <div class="sandbox-item">
-            <div class="sandbox-item-title">시스템 비밀키</div>
-            <div class="sandbox-item-state pass">외부 유출 차단</div>
+            <div class="sandbox-item-title">감시 대상</div>
+            <div class="sandbox-item-state pass">비밀 파일 제외</div>
           </div>
         </div>
       </div>
@@ -297,7 +297,7 @@
             <span class="card-eyebrow">기능 01</span>
             <h3 class="card-headline">실행 기반 테스트</h3>
             <p class="card-subhead">실제 프로세스 구동.</p>
-            <p class="card-desc">AI가 작성한 코드를 실제로 구동하여 예기치 못한 에러를 찾아냅니다.</p>
+            <p class="card-desc">등록한 빌드·시험 명령을 실제로 실행해 종료 코드로 판정합니다.</p>
             <a href="features/execution.html" class="card-link">더 알아보기 &gt;</a>
           </div>
           <div class="promo-card-visual">
@@ -318,15 +318,15 @@
           <div class="promo-card-content">
             <span class="card-eyebrow">기능 02</span>
             <h3 class="card-headline">테스트 범위 확인</h3>
-            <p class="card-subhead">미검증 코드 0건.</p>
-            <p class="card-desc">검증을 거치지 않은 파일과 코드를 추적하여 누락을 방지합니다.</p>
+            <p class="card-subhead">실행되지 않은 파일을 알립니다.</p>
+            <p class="card-desc">통과한 검사가 한 번도 실행하지 않은 Python·Node 파일을 보고합니다.</p>
             <a href="features/coverage.html" class="card-link">더 알아보기 &gt;</a>
           </div>
           <div class="promo-card-visual">
             <div class="visual-meter-box">
               <div class="meter-head">
-                <span>검증 커버리지</span>
-                <span class="meter-val">100% (전체 확인)</span>
+                <span>관찰 단위</span>
+                <span class="meter-val">파일 단위</span>
               </div>
               <div class="meter-track">
                 <div class="meter-fill" style="width: 100%;"></div>
@@ -341,13 +341,13 @@
             <span class="card-eyebrow">기능 03</span>
             <h3 class="card-headline">단일 명령 구동</h3>
             <p class="card-subhead">한 줄로 즉시 시작.</p>
-            <p class="card-desc">추가 도구 설치 없이 복제 직후 단 한 줄의 명령어로 시작합니다.</p>
+            <p class="card-desc">복제한 뒤 bash scripts/install.sh로 감지된 호스트에 설치합니다.</p>
             <a href="guide.html" class="card-link">더 알아보기 &gt;</a>
           </div>
           <div class="promo-card-visual">
             <div class="visual-cmd-pill">
-              <code>git clone ...</code>
-              <span class="v-pill-badge">즉시 준비</span>
+              <code>bash scripts/install.sh</code>
+              <span class="v-pill-badge">설치</span>
             </div>
           </div>
         </div>
@@ -431,9 +431,9 @@
       <!-- Apple Sosumi Footnotes -->
       <section class="ac-gf-sosumi" aria-label="각주">
         <ol>
-          <li>모든 검증 테스트는 로컬 컴퓨터의 격리된 프로세스 환경에서 구동됩니다.</li>
-          <li>네트워크 및 파일시스템 권한은 지정된 작업 디렉토리 범위로 엄격히 제한됩니다.</li>
-          <li>결과 재현성은 동일한 파이썬 런타임 버전을 기준으로 일치함을 확인합니다.</li>
+          <li>검증 명령은 셸을 거치지 않고 별도 프로세스 그룹에서 실행되며, 시간 제한을 넘으면 그룹을 종료합니다.</li>
+          <li>GTG는 네트워크나 파일시스템 권한을 제한하지 않습니다. 호스트의 샌드박스와 권한 설정을 사용하세요.</li>
+          <li>replay는 현재 환경에서 다시 실행한 결과이며, 다른 환경의 동일한 결과를 보장하지 않습니다.</li>
         </ol>
       </section>
 
@@ -444,7 +444,7 @@
           <ul class="ac-gf-directory-list">
             <li><a href="index.html">GeminiToGenius</a></li>
             <li><a href="features/execution.html">검증 엔진</a></li>
-            <li><a href="features/sandbox.html">격리 샌드박스</a></li>
+            <li><a href="features/sandbox.html">실행 범위</a></li>
             <li><a href="workflow.html">검증 절차</a></li>
             <li><a href="specs.html">기술 사양</a></li>
           </ul>
@@ -455,7 +455,7 @@
           <ul class="ac-gf-directory-list">
             <li><a href="features/execution.html">실행 기반 테스트</a></li>
             <li><a href="features/coverage.html">테스트 범위 확인</a></li>
-            <li><a href="features/sandbox.html">오프라인 격리</a></li>
+            <li><a href="features/sandbox.html">실행 범위와 권한</a></li>
             <li><a href="features/natural-language.html">자연어 지시</a></li>
           </ul>
         </div>
@@ -465,7 +465,7 @@
           <ul class="ac-gf-directory-list">
             <li><a href="guide.html">시작 가이드</a></li>
             <li><a href="workflow.html">검증 절차 안내</a></li>
-            <li><a href="features/sandbox.html">보안 정책</a></li>
+            <li><a href="features/sandbox.html">실행 권한 안내</a></li>
             <li><a href="reproduce.html">재현 사양서</a></li>
           </ul>
         </div>
@@ -497,8 +497,6 @@
         </div>
         <div class="ac-gf-footer-legal-links">
           <a href="https://github.com/habinsong/GeminiToGenius/blob/main/LICENSE" target="_blank" rel="noopener">오픈소스 라이선스</a>
-          <a href="https://github.com/habinsong/GeminiToGenius" target="_blank" rel="noopener">개인정보 처리방침</a>
-          <a href="https://github.com/habinsong/GeminiToGenius" target="_blank" rel="noopener">이용 약관</a>
           <a href="https://github.com/habinsong/GeminiToGenius" target="_blank" rel="noopener">사이트 맵</a>
         </div>
         <div class="ac-gf-footer-locale">

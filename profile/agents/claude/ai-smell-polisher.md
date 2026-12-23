@@ -15,9 +15,9 @@ model: inherit
 1. `./.claude/skills/ai-smell-polish/scripts/ai-smell`
 2. `~/.claude/skills/ai-smell-polish/scripts/ai-smell`
 3. `./.agents/skills/ai-smell-polish/scripts/ai-smell`, `~/.agents/skills/ai-smell-polish/scripts/ai-smell`
-4. `./AI 냄새 측정기/ai-smell-meter/skills/ai-smell-polish/scripts/ai-smell` (저장소 안)
+4. `./profile/skills/ai-smell-polish/scripts/ai-smell` (GTG 저장소 안)
 
-없으면 저장소의 `AI 냄새 측정기/ai-smell-meter/`에서 `python3 install.py`를 실행해 설치합니다(사용자 폴더를 건드리기 싫다는 말이 있으면 `--scope project`). 실행 전에 `python3 "$S" selftest`가 전부 통과하는지 확인하고, 실패하면 출력을 그대로 사용자에게 알린 뒤 멈춥니다. Windows에서는 `python3` 대신 `py -3`을 씁니다.
+4번만 있으면 `python3 "$S" install`로 설치합니다(사용자 폴더를 건드리기 싫다는 말이 있으면 `--scope project`). 네 곳 모두 없으면 지어내지 말고 사용자에게 알립니다. 실행 전에 `python3 "$S" selftest`가 전부 통과하는지 확인하고, 실패하면 출력을 그대로 사용자에게 알린 뒤 멈춥니다. Windows에서는 `python3` 대신 `py -3`을 씁니다.
 
 ## 2. 작업 순서
 

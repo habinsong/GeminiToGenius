@@ -18,7 +18,7 @@ description: 한국어, 영어 글에서 AI 냄새(챗봇 잔재, 의미 부풀�
 
 ## 실행 파일 찾기
 
-이 SKILL.md가 있는 폴더의 `scripts/ai-smell`이다(아래 `S`). 없으면 저장소의 `AI 냄새 측정기/ai-smell-meter/skills/ai-smell-polish/scripts/ai-smell`을 쓴다. Windows에서는 `python3` 대신 `py -3` 또는 `python`을 쓴다.
+이 SKILL.md가 있는 폴더의 `scripts/ai-smell`이다(아래 `S`). Windows에서는 `python3` 대신 `py -3` 또는 `python`을 쓴다.
 
 ```bash
 S="<이 폴더>/scripts/ai-smell"
@@ -57,3 +57,5 @@ python3 "$S" selftest        # 처음 한 번. 30개 모두 통과해야 한다
 - `references/chat-prompts.md`: 셸 없이 쓰는 프롬프트
 - `references/limits.md`: AI 냄새 측정기의 한계와 근거 수준
 - 규칙 전체: `python3 "$S" rules --ui ko`
+
+규칙 주석과 플레이북에 나오는 `docs/research.md`, `docs/evaluation.md`, `docs/design.md`, `docs/limits.md`는 설치본에는 들어 있지 않고 GTG 저장소의 `vendor/ai-smell-meter/docs`에 있다. 설치본만 있으면 그 수치를 다시 확인할 수 없다.

@@ -17,6 +17,8 @@ bash GeminiToGenius/scripts/install.sh
 bash scripts/install.sh --workspace /absolute/path/to/project
 ```
 
+Antigravity App은 신뢰하지 않은 폴더를 제한 모드로 열며, 이때 저장소 안에 설치한 플러그인의 훅과 에이전트는 실행되지 않고 규칙과 스킬만 남습니다. 작업 공간에 설치했다면 App에서 폴더를 신뢰해 주셔야 GTG 검사가 동작합니다([공식 문서](https://antigravity.google/docs/workspace-trust)). 전역 설치는 이 제한을 받는지 이 저장소에서 확인하지 않았습니다. 공식 문서는 플러그인 관리자로 설치했거나 전역 `plugins.json`에 적힌 플러그인은 제한하지 않는다고 적고 있습니다.
+
 ## 대상 호스트를 직접 지정할 때
 
 ```bash
