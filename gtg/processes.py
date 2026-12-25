@@ -15,7 +15,7 @@ import sys
 import time
 
 if os.name == "nt":
-    from .windows_job import Job, process_exists
+    from .windows_job import Job, process_exists, wait_for
 
 # 프로그램이 끝난 직후에는 콘솔 창 프로세스처럼 함께 끝나는 중인 것이 남아 있을 수 있습니다.
 ENDING_SECONDS = 0.5
@@ -30,16 +30,16 @@ class Process(subprocess.Popen):
     lingering = False
 
     def wait(self, timeout: float | None = None) -> int:
-        if os.name != "nt" or timeout == 0:
+        if os.name != "nt":
             return super().wait(timeout)
+        # 표준 wait는 중단을 받으면 남은 시간만큼 더 기다립니다. Python 3.10은 그 시간이 음수이면 끝없이 기다립니다.
         deadline = None if timeout is None else time.monotonic() + timeout
-        while True:
-            left = WAIT_SLICE if deadline is None else min(WAIT_SLICE, max(deadline - time.monotonic(), 0))
-            try:
-                return super().wait(left)
-            except subprocess.TimeoutExpired:
-                if deadline is not None and time.monotonic() >= deadline:
-                    raise subprocess.TimeoutExpired(self.args, timeout) from None
+        while self.poll() is None:
+            left = WAIT_SLICE if deadline is None else min(WAIT_SLICE, deadline - time.monotonic())
+            if left <= 0:
+                raise subprocess.TimeoutExpired(self.args, timeout)
+            wait_for(int(self._handle), left)
+        return self.returncode
 
 
 def start(argv: list[str], *, cwd: Path, pass_fds: tuple[int, ...] = (), **options) -> Process:
@@ -142,7 +142,9 @@ def terminate(process: subprocess.Popen):
         except (ProcessLookupError, PermissionError):
             # 남의 프로세스 그룹은 종료하지 않습니다.
             pass
-    elif getattr(process, "job", None):
+        reap(process)
+        return
+    if getattr(process, "job", None):
         process.job.terminate()
         deadline = time.monotonic() + 5
         while process.job.active() and time.monotonic() < deadline:
@@ -150,6 +152,23 @@ def terminate(process: subprocess.Popen):
     else:
         process.kill()
     process.wait()
+
+
+def reap(process: subprocess.Popen):
+    """종료 상태를 직접 거둡니다.
+
+    중단 신호가 표준 wait의 내부 잠금을 잡은 직후에 오면 잠금이 풀리지 않아 다음 wait가 끝나지 않습니다
+    (https://bugs.python.org/issue25960, 2026-12-25 확인).
+    """
+    while process.returncode is None:
+        try:
+            pid, status = os.waitpid(process.pid, 0)
+        except ChildProcessError:
+            # 중단된 wait가 이미 거두고 상태를 남기지 못했습니다.
+            process.returncode = -signal.SIGKILL
+        else:
+            if pid == process.pid:
+                process.returncode = os.waitstatus_to_exitcode(status)
 
 
 def pid_alive(pid: int) -> bool:

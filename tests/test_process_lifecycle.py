@@ -7,11 +7,12 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest.mock import patch
 
-from gtg.processes import pid_alive
+from gtg.processes import pid_alive, start, terminate
 from gtg.runner import execute, status
 from gtg.store import Store
 from host import WINDOWS, kill
@@ -90,6 +91,17 @@ class ProcessLifecycleTests(unittest.TestCase):
     @unittest.skipIf(WINDOWS, "Ctrl+C는 새 프로세스 그룹에 전달되지 않아 Ctrl+Break로 시험합니다.")
     def test_sigint_cancels_child_and_records_interruption(self):
         self.assert_interruption(signal.SIGINT)
+
+    @unittest.skipIf(WINDOWS, "Windows의 표준 wait에는 이 잠금이 없습니다.")
+    def test_termination_does_not_depend_on_the_lock_an_interrupted_wait_left_held(self):
+        process = start([sys.executable, "-c", "import time; time.sleep(8)"], cwd=self.root)
+        process._waitpid_lock.acquire()
+        ending = threading.Thread(target=terminate, args=(process,), daemon=True)
+        ending.start()
+        ending.join(4)
+        self.assertFalse(ending.is_alive(), "남은 잠금을 기다리며 멈췄습니다.")
+        self.assertEqual(process.returncode, -signal.SIGKILL)
+        self.assertFalse(pid_alive(process.pid))
 
     def test_successful_parent_with_background_child_is_not_verified(self):
         task = self.task("import subprocess,sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(8)'])")

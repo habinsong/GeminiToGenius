@@ -1,8 +1,10 @@
 """Windows에서 훅, 잠금, 링크, 프로세스 묶음이 실제로 동작하는지 확인합니다."""
 
+import _thread
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -167,6 +169,20 @@ class WindowsTests(unittest.TestCase):
             process = self.run_check([sys.executable, "-S", "-c", "import subprocess, sys; subprocess.run([sys.executable, '-S', '-c', ''])"])
             self.assertEqual(process.wait(20), 0)
             self.assertFalse(processes.group_alive(process))
+
+    def test_interrupt_does_not_wait_for_the_check_to_end(self):
+        def late(signum, frame):
+            # 나눠 기다리는 시간이 지난 뒤에 중단을 처리하게 합니다. Python 3.10의 표준 wait는 여기서 멈췄습니다.
+            time.sleep(0.15)
+            raise KeyboardInterrupt
+
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, late))
+        process = self.run_check([sys.executable, "-c", "import time; time.sleep(8)"])
+        started = time.monotonic()
+        threading.Timer(0.3, _thread.interrupt_main).start()
+        with self.assertRaises(KeyboardInterrupt):
+            process.wait(timeout=6)
+        self.assertLess(time.monotonic() - started, 3)
 
     def test_timeout_is_measured_from_the_start(self):
         process = self.run_check([sys.executable, "-c", "import time; time.sleep(30)"])

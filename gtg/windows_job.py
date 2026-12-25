@@ -14,6 +14,7 @@ ERROR_MORE_DATA = 234
 KILL_ON_JOB_CLOSE = 0x2000
 QUERY_LIMITED_INFORMATION = 0x1000
 STILL_ACTIVE = 259
+WAIT_FAILED = 0xFFFFFFFF
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 ntdll = ctypes.WinDLL("ntdll")
@@ -26,6 +27,7 @@ for name, result, arguments in (
         ("TerminateJobObject", wintypes.BOOL, (wintypes.HANDLE, wintypes.UINT)),
         ("OpenProcess", wintypes.HANDLE, (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)),
         ("GetExitCodeProcess", wintypes.BOOL, (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))),
+        ("WaitForSingleObject", wintypes.DWORD, (wintypes.HANDLE, wintypes.DWORD)),
         ("CloseHandle", wintypes.BOOL, (wintypes.HANDLE,))):
     function = getattr(kernel32, name)
     function.restype, function.argtypes = result, arguments
@@ -92,6 +94,12 @@ class Job:
 
     def __del__(self):
         self.close()
+
+
+def wait_for(process: int, seconds: float):
+    """프로세스가 끝나거나 시간이 지날 때까지 기다립니다."""
+    if kernel32.WaitForSingleObject(process, max(1, int(seconds * 1000))) == WAIT_FAILED:
+        raise ctypes.WinError(ctypes.get_last_error())
 
 
 def process_exists(pid: int) -> bool:
