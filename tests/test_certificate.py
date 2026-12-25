@@ -18,7 +18,7 @@ def spec(goal="합계 함수를 고칩니다."):
         {"id": "sum", "criterion": "합계가 올바릅니다.", "argv": [sys.executable, "check.py"],
          "watch": ["total.py", "check.py"]},
         {"id": "style", "criterion": "구문이 유효합니다.",
-         "argv": [sys.executable, "-c", "import ast, pathlib; ast.parse(pathlib.Path('total.py').read_text())"],
+         "argv": [sys.executable, "-c", "import ast, pathlib; ast.parse(pathlib.Path('total.py').read_text(encoding='utf-8'))"],
          "watch": ["total.py"]}]}
 
 
@@ -82,12 +82,11 @@ class CertificateTests(unittest.TestCase):
     def test_changed_evidence_files_break_reconstruction(self):
         self.pass_all()
         document = build(self.store, self.task)
-        (self.workspace / "total.py").write_text("def total(values):\n    return sum(values)  # 주석\n")
+        (self.workspace / "total.py").write_text("def total(values):\n    return sum(values)  # 주석\n", encoding="utf-8")
         report = replay(document, self.workspace)
         self.assertFalse(report["reconstructed"])
         reasons = {check["id"]: check["reason"] for check in report["checks"] if not check["reconstructed"]}
-        self.assertEqual(set(reasons), {"sum", "style"})
-        self.assertTrue(all(reason == "fingerprint" for reason in reasons.values()))
+        self.assertEqual(reasons, {"sum": "fingerprint", "style": "fingerprint"})
 
     def test_failing_command_is_reported_as_a_broken_claim(self):
         self.pass_all()
