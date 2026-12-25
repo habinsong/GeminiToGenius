@@ -111,6 +111,28 @@ class RuntimeTests(unittest.TestCase):
                               cwd=ROOT, check=True, capture_output=True, text=True)
         return int(done.stdout.strip())
 
+    @unittest.skipUnless(os.name == "nt", "Windows의 Job Object 시험입니다.")
+    def test_owner_death_ends_its_check_and_allows_recovery(self):
+        """Windows에는 잠금을 물려주지 못하는 대신, 소유자가 죽으면 검사도 함께 끝납니다."""
+        from gtg.processes import pid_alive
+
+        task = self.start()
+        script = ("import os, subprocess, sys; from pathlib import Path\n"
+                  "from gtg.processes import start; from gtg.store import Store\n"
+                  "Store(Path(sys.argv[1])).begin(sys.argv[2], 'value')\n"
+                  "child = start([sys.executable, '-c', 'import time; time.sleep(30)'], cwd=Path.cwd(),\n"
+                  "              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+                  "print(child.pid, flush=True); os.kill(os.getpid(), 9)\n")
+        done = subprocess.run([sys.executable, "-c", script, str(self.path), task], cwd=ROOT, capture_output=True, text=True)
+        child = int(done.stdout)
+        for _ in range(100):
+            if not pid_alive(child):
+                break
+            time.sleep(0.02)
+        self.assertFalse(pid_alive(child))
+        self.assertEqual(self.store.recover(task), 1)
+
+    @unittest.skipUnless(os.name == "posix", "실행 잠금을 물려주는 방식은 POSIX에만 있습니다.")
     def test_recovery_rejects_a_still_running_child(self):
         task = self.start()
         child_pid = self.owner_leaving_a_child(task)
@@ -178,7 +200,8 @@ class RuntimeTests(unittest.TestCase):
         added = fingerprint(self.workspace, ["."])
         self.assertNotEqual(original, added)
         path.chmod(0o700)
-        self.assertNotEqual(added, fingerprint(self.workspace, ["."]))
+        if os.name == "posix":
+            self.assertNotEqual(added, fingerprint(self.workspace, ["."]))
         path.unlink()
         self.assertEqual(original, fingerprint(self.workspace, ["."]))
         missing = fingerprint(self.workspace, ["later.txt"])

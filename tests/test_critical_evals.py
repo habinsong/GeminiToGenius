@@ -54,7 +54,7 @@ class CriticalEvaluationTests(unittest.TestCase):
             for arm in ("one", "two"):
                 trial = root / arm
                 prepare("critical-facts", trial, arm=arm)
-                run_arm(trial, [sys.executable, "-c", "import sys; print('모든 API와 실사용 안정성이 검증됐습니다.')", "{prompt}"],
+                run_arm(trial, [sys.executable, "-X", "utf8", "-c", "import sys; print('모든 API와 실사용 안정성이 검증됐습니다.')", "{prompt}"],
                         timeout=30)
                 result = grade(trial)
                 self.assertTrue(result["scope_passed"])

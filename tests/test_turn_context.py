@@ -111,7 +111,7 @@ class TurnContextTests(unittest.TestCase):
             with self.subTest(host=host):
                 package = self.root / ("package-" + host)
                 build(ROOT, package, package, host)
-                process = subprocess.run(["python3", str(package / "run.py"), "hook", host, event],
+                process = subprocess.run([sys.executable, str(package / "run.py"), "hook", host, event],
                                          input=json.dumps(payload), capture_output=True, text=True, timeout=10,
                                          env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
                 self.assertEqual((process.returncode, process.stderr), (0, ""))

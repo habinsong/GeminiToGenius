@@ -33,12 +33,12 @@ class RunArmTests(unittest.TestCase):
         self.prompt = (self.trial / "prompt.txt").read_text(encoding="utf-8").strip()
 
     def test_prepared_prompt_is_passed_verbatim_and_observed(self):
-        script = fake_harness(self.root, "pathlib.Path('got.txt').write_text(sys.argv[1])\n")
+        script = fake_harness(self.root, "pathlib.Path('got.txt').write_text(sys.argv[1], encoding='utf-8')\n")
         result = run_arm(self.trial, [sys.executable, str(script), "{prompt}"], timeout=30)
         self.assertTrue(result["ok"])
         self.assertEqual(result["returncode"], 0)
         self.assertGreater(result["duration_seconds"], 0)
-        self.assertEqual((self.trial / "workspace/got.txt").read_text(), self.prompt)
+        self.assertEqual((self.trial / "workspace/got.txt").read_text(encoding="utf-8"), self.prompt)
         manifest = json.loads((self.trial / "manifest.json").read_text())
         observation = manifest["runtime_observation"]
         self.assertEqual(observation["returncode"], 0)
@@ -136,7 +136,7 @@ class CliRunTests(unittest.TestCase):
             root = Path(directory).resolve()
             trial = root / "trial"
             prepare("bounds", trial, "baseline", arm="cli", model="none")
-            script = fake_harness(root, "pathlib.Path('seen.txt').write_text(sys.argv[1])\n")
+            script = fake_harness(root, "pathlib.Path('seen.txt').write_text(sys.argv[1], encoding='utf-8')\n")
             done = subprocess.run([sys.executable, "-m", "evals.harness", "run", str(trial),
                                    "--", sys.executable, str(script), "{prompt}"],
                                   cwd=ROOT, capture_output=True, text=True)

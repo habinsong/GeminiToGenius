@@ -11,11 +11,7 @@ import time
 import unicodedata
 
 from .inspection import workspace_path
-
-try:
-    import fcntl
-except ImportError:  # Windows는 설치 지원 범위 밖이며 잠금 없이 동작합니다.
-    fcntl = None
+from .links import is_link
 
 
 FILE = Path(".gtg/lessons.jsonl")
@@ -48,7 +44,7 @@ def evidence_item(root: Path, value: str) -> str:
     name, line = (match.group(1), match.group(2)) if match else (value, None)
     path = workspace_path(root, name)
     target = root / path
-    if target.is_symlink() or not target.is_file():
+    if is_link(target) or not target.is_file():
         raise ValueError(f"근거 파일이 작업공간에 없습니다: {path.as_posix()}")
     if line:
         with target.open("rb") as stream:
@@ -60,11 +56,11 @@ def evidence_item(root: Path, value: str) -> str:
 def private_folder(root: Path) -> Path:
     """상태 폴더를 만들고 저장소 추적 목록에 나타나지 않게 합니다. 사용자 파일은 덮어쓰지 않습니다."""
     folder = root / FILE.parent
-    if any(p.is_symlink() for p in [folder, root / FILE]):
+    if any(is_link(p) for p in (folder, root / FILE)):
         raise ValueError("교훈 기록 경로에 심볼릭 링크를 사용할 수 없습니다.")
     folder.mkdir(mode=0o700, exist_ok=True)
     ignore = folder / ".gitignore"
-    if not ignore.exists() and not ignore.is_symlink():
+    if not ignore.exists() and not is_link(ignore):
         ignore.write_text("*\n", encoding="utf-8")
     return root / FILE
 
@@ -82,6 +78,8 @@ def parse(raw: str) -> list[dict]:
 
 
 def record(root: Path, text: str, evidence: list[str]) -> dict:
+    from .locks import wait
+
     root = root.resolve(strict=True)
     text = clean(text)
     if not isinstance(evidence, list) or not 1 <= len(evidence) <= MAX_EVIDENCE:
@@ -90,9 +88,8 @@ def record(root: Path, text: str, evidence: list[str]) -> dict:
     key = hashlib.sha256(text.casefold().encode("utf-8")).hexdigest()[:12]
     path = private_folder(root)
     descriptor = os.open(path, os.O_CREAT | os.O_RDWR | os.O_APPEND, 0o600)
-    with os.fdopen(descriptor, "r+", encoding="utf-8") as stream:
-        if fcntl is not None:
-            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+    with os.fdopen(descriptor, "r+", encoding="utf-8", newline="\n") as stream:
+        wait(stream.fileno())
         stream.seek(0)
         entries = parse(stream.read())
         existing = next((entry for entry in entries if entry.get("id") == key), None)
@@ -113,7 +110,7 @@ def record(root: Path, text: str, evidence: list[str]) -> dict:
 def recent(root: Path, limit: int = 5) -> list[dict]:
     """최근 교훈부터 돌려줍니다. 기록이 없거나 읽을 수 없으면 빈 목록입니다."""
     path = root / FILE
-    if type(limit) is not int or limit < 1 or path.is_symlink() or not path.is_file():
+    if type(limit) is not int or limit < 1 or is_link(path) or not path.is_file():
         return []
     try:
         entries = parse(path.read_text(encoding="utf-8"))

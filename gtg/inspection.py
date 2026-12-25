@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import stat
 
+from .links import link_info
 from .spec import private, relative
 
 
@@ -19,15 +20,51 @@ class ChangedDuringRead(OSError):
     pass
 
 
-@contextmanager
 def open_regular(root: Path, path: Path):
+    """작업공간의 일반 파일을 링크를 따라가지 않고 엽니다. 읽는 동안 바뀌면 ChangedDuringRead입니다."""
+    if not path.parts:
+        raise io.UnsupportedOperation("폴더가 아닌 파일을 지정하세요.")
+    return open_by_path(root, path) if os.name == "nt" else open_by_directory(root, path)
+
+
+@contextmanager
+def open_by_path(root: Path, path: Path):
+    """폴더 기준으로 여는 함수가 없는 Windows용입니다. 연 뒤와 읽은 뒤에 경로의 모든 구간을 다시 확인합니다."""
+    locations = [root]
+    for name in path.parts:
+        locations.append(locations[-1] / name)
+
+    def observe() -> list[os.stat_result]:
+        found = [os.lstat(location) for location in locations]
+        if any(link_info(info) for info in found[1:]):
+            raise PermissionError("경로에 링크가 있습니다.")
+        return found
+
+    before = observe()
+    if not stat.S_ISREG(before[-1].st_mode):
+        raise io.UnsupportedOperation("일반 파일이 아닙니다.")
+    with open(locations[-1], "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not os.path.samestat(before[-1], opened):
+            raise ChangedDuringRead()
+        yield stream
+        try:
+            after = observe()
+        except OSError:
+            raise ChangedDuringRead() from None
+        # 만든 시각은 열린 파일과 경로로 조회한 값이 서로 달라, 같은 방법으로 조회한 것끼리만 비교합니다.
+        if (signature(opened) != signature(os.fstat(stream.fileno())) or signature(before[-1]) != signature(after[-1])
+                or not all(map(os.path.samestat, before, after))):
+            raise ChangedDuringRead()
+
+
+@contextmanager
+def open_by_directory(root: Path, path: Path):
     if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
         raise NotImplementedError("이 환경에서는 안전한 디렉터리 기반 읽기를 지원하지 않습니다.")
     directories = []
     descriptor = None
     try:
-        if not path.parts:
-            raise io.UnsupportedOperation("폴더가 아닌 파일을 지정하세요.")
         flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
         directories.append(os.open(root, flags))
         for name in path.parts[:-1]:

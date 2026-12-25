@@ -41,6 +41,10 @@ gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
 | `gtg/platforms.py` | 호스트별 훅 이벤트와 설치 경로와 감지 표식의 단일 정의 |
 | `gtg/spec.py` | 작업 명세의 형식과 검증 경로의 허용 범위 확인 |
 | `gtg/watch.py` | 검증 대상 파일의 지문 계산과 파일 수·크기 상한 |
+| `gtg/links.py` | 경로가 심볼릭 링크나 Windows 폴더 연결을 지나는지 확인 |
+| `gtg/locks.py` | 프로세스가 끝나면 풀리는 배타 파일 잠금 |
+| `gtg/processes.py` | 검사 명령을 하위 프로세스까지 묶어 시작, 확인, 종료 |
+| `gtg/windows_job.py` | Windows Job Object 호출 |
 | `gtg/code_contract.py` | 코드 작업의 빌드 선행 조건과 PRD 요구의 검사 연결 |
 | `gtg/store.py` | 작업, 실행과 메모의 SQLite 상태와 실행 중 여부를 알리는 파일 잠금 |
 | `gtg/runner.py` | 검증 명령 실행과 현재 상태 조회 |

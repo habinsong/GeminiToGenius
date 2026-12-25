@@ -2,5 +2,7 @@
 import sys
 
 from .cli import main
+from .textutil import utf8_output
 
+utf8_output()
 sys.exit(main())

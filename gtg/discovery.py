@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 
+from .links import through_link
 from .spec import sensitive, validate
 from .checkpoints import normalize as normalize_checkpoint
 
@@ -55,7 +56,7 @@ def saved_tasks(db: sqlite3.Connection, workspace: Path, limit: int = 10, offset
 
 
 def discover(workspace: Path, state: Path, limit: int = 10, offset: int = 0) -> dict:
-    if sensitive(workspace) or sensitive(state) or any(p.is_symlink() for p in [state, *state.parents]):
+    if sensitive(workspace) or sensitive(state) or through_link(state):
         raise ValueError("민감 경로나 심볼릭 링크에서 작업 상태를 찾지 않습니다.")
     if type(limit) is not int or not 1 <= limit <= 50 or type(offset) is not int or offset < 0:
         raise ValueError("작업 목록 범위가 올바르지 않습니다.")

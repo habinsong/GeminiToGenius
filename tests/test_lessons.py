@@ -73,7 +73,8 @@ class LessonTests(unittest.TestCase):
             stream.write("{깨진 줄\n[]\n{\"text\": 1}\n")
         self.assertEqual([item["text"] for item in recent(self.root)], [TEXT])
         self.assertEqual((self.root / ".gtg/.gitignore").read_text(), "*\n")
-        self.assertEqual(oct((self.root / ".gtg/lessons.jsonl").stat().st_mode & 0o777), "0o600")
+        if os.name == "posix":
+            self.assertEqual(oct((self.root / ".gtg/lessons.jsonl").stat().st_mode & 0o777), "0o600")
 
     def test_existing_gitignore_in_state_folder_is_preserved(self):
         (self.root / ".gtg").mkdir()

@@ -38,6 +38,17 @@ class ImpasseTests(unittest.TestCase):
         self.run_command("mv x /srv/app/data.db", DENIED)
         self.assertEqual(self.call(), "")
 
+    def test_windows_denials_are_recognized(self):
+        for output in ("Set-Content : Access to the path 'C:\\Windows\\app.ini' is denied.",
+                       "PermissionError: [WinError 5] 액세스가 거부되었습니다: 'C:\\Windows\\app.ini'",
+                       "C:\\Windows\\app.ini\n액세스가 거부되었습니다. C:\\Windows\\app.ini"):
+            self.run_command("Set-Content C:\\Windows\\app.ini x", output)
+        message = self.call()
+        self.assertIn("C:\\Windows\\app.ini", message)
+        self.assertIn("권한 거부", message)
+        self.run_command("sc.exe create x", "요청한 작업을 수행하려면 권한 상승이 필요합니다.")
+        self.assertIn("관리자 권한", self.call())
+
     def test_different_paths_do_not_add_up(self):
         for name in "abcd":
             self.run_command(f"touch /srv/{name}", f"touch: /srv/{name}: Permission denied")

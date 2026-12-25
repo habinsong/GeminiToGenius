@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from .links import through_link
+
 
 def normalize(spec: dict, relative) -> dict:
     if "code_contract" not in spec:
@@ -41,7 +43,7 @@ def normalize(spec: dict, relative) -> dict:
 def ensure_sources(workspace: Path, spec: dict):
     for item in spec.get("code_contract", {}).get("requirements", []):
         path = workspace / item["source"]
-        if not path.is_file() or any(p.is_symlink() for p in [path, *path.parents]):
+        if not path.is_file() or through_link(path):
             raise ValueError("PRD 근거는 작업공간의 실제 일반 파일이어야 합니다.")
 
 

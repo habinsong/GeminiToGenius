@@ -10,6 +10,8 @@ import os
 from pathlib import Path
 import re
 
+from .links import is_link
+
 
 # 모델에게 보여 주는 최대 문자 수입니다. 통과한 검사는 마지막 요약만 필요합니다.
 FAILURE_BUDGET = 8000
@@ -34,14 +36,30 @@ SIGNAL = re.compile(
 
 def open_log(folder: Path, name: str) -> tuple[int, Path]:
     """비공개 로그 파일을 새로 엽니다. 같은 검사의 이전 출력은 덮어씁니다."""
-    if folder.is_symlink():
+    if is_link(folder):
         raise ValueError("로그 폴더에 심볼릭 링크를 사용할 수 없습니다.")
     folder.mkdir(mode=0o700, exist_ok=True)
     path = folder / f"{name}.log"
-    if path.is_symlink():
+    if is_link(path):
         raise ValueError("로그 파일에 심볼릭 링크를 사용할 수 없습니다.")
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
     return os.open(path, flags, 0o600), path
+
+
+def decode(data: bytes) -> str:
+    """UTF-8이 아닌 줄은 Windows의 지역 코드 페이지로 읽습니다. 한 로그에 두 인코딩이 섞이기도 합니다."""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        if os.name != "nt":
+            return data.decode("utf-8", errors="replace")
+    lines = []
+    for line in data.split(b"\n"):
+        try:
+            lines.append(line.decode("utf-8"))
+        except UnicodeDecodeError:
+            lines.append(line.decode("mbcs", errors="replace"))
+    return "\n".join(lines)
 
 
 def bound(path: Path) -> str:
@@ -56,7 +74,7 @@ def bound(path: Path) -> str:
             data = head + f"\n... {size - KEEP_BYTES}바이트 생략 ...\n".encode() + stream.read()
     if size > KEEP_BYTES:
         path.write_bytes(data)
-    return data.decode("utf-8", errors="replace")
+    return decode(data)
 
 
 def clean_lines(text: str, limit: int = LINE_LIMIT) -> list[str]:

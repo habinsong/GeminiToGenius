@@ -31,6 +31,16 @@ class OutputKindTests(unittest.TestCase):
     def test_commands_without_output_of_interest(self):
         self.check(None, "cd src", "echo pytest", "", "export A=1")
 
+    def test_powershell_commands_follow_the_same_rules(self):
+        self.check("build", "py -3 -m pytest -q", "py -3.13 -X utf8 -m unittest", "npm.cmd test", r".\gradlew.bat build",
+                   r"& 'C:\Program Files\Python313\python.exe' -m pytest", "npm test 2>&1 | Select-Object -Last 40",
+                   "$env:CI='1'; npm test", "$result = npm test; $result | Select-String fail", "Set-Location web; npm run build",
+                   r"C:\repo\.venv\Scripts\python.exe -m pytest | Out-String")
+        self.check("view", "Get-Content app.py", "gc app.py -Tail 20", "type app.py", "Get-ChildItem *.py | ForEach-Object { Get-Content $_ }",
+                   r"& 'C:\Program Files\Git\cmd\git.exe' diff")
+        self.check("other", "Get-ChildItem -Recurse", "dir /s", "Select-String TODO *.py", r".\test.cmd", "./test.sh", "echo.exe-like")
+        self.check(None, "Write-Host pytest", "$env:A='1'", "Set-Location src")
+
     def test_heredoc_bodies_are_not_commands(self):
         self.check("other", "python3 - <<'EOF'\nimport os\ncat = 1\nEOF")
         self.check("build", "cd a && pytest <<EOF\ncat x\nEOF\n")
@@ -51,6 +61,17 @@ class EffectTests(unittest.TestCase):
         for command in ("ls -la", "cat a.py", "rg TODO . | head", "git status 2>&1", "sed -n 1,20p a.py", "git commit -m x",
                         "mkdir -p a && cp b c", "npm install", "echo hi > notes.txt"):
             self.assertIsNone(effect(command, CODE), command)
+
+    def test_powershell_effects(self):
+        for command in ("Get-ChildItem", "Get-Content a.py", "Copy-Item a.py b.py", "Remove-Item out -Recurse", "git.exe status",
+                        "Test-Path a.py; Write-Host done", "Set-Content notes.txt 'hi'"):
+            self.assertIsNone(effect(command, CODE), command)
+        for command in ("Set-Content a.py 'x = 1'", "(Get-Content a.py) -replace 'x','y' | Set-Content a.py",
+                        "@'\nimport os\nprint(1)\n'@ | Set-Content a.py", "$text = Get-Content a.py; $text -replace 'x','y' | Out-File a.py",
+                        "[System.IO.File]::WriteAllText('a.py', 'x = 1')"):
+            self.assertEqual(effect(command, CODE), "edit", command)
+        for command in ("Set-Content a.py 'x'; py -3 a.py", r".\run.ps1", r"& '.\my tool.exe'", "./test.sh", r".\test.cmd"):
+            self.assertEqual(effect(command, CODE), "run", command)
 
     def test_running_code_is_a_run(self):
         for command in ("pytest", "python3 app.py", "cd x && make", "cat > a.py <<'E'\nprint(1)\nE\npython3 a.py",

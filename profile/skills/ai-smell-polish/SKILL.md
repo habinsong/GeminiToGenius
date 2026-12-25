@@ -18,7 +18,7 @@ description: 이미 있는 한국어·영어 글의 AI 냄새(챗봇 잔재, 의
 
 ## 실행 파일 찾기
 
-이 SKILL.md가 있는 폴더의 `scripts/ai-smell`이다(아래 `S`). Windows에서는 `python3` 대신 `py -3` 또는 `python`을 쓴다.
+이 SKILL.md가 있는 폴더의 `scripts/ai-smell`이다(아래 `S`). Windows에서는 `python3` 대신 `py -3` 또는 `python`을 쓰고, 교정문은 `>` 대신 `--out 파일`로 저장한다.
 
 ```bash
 S="<이 폴더>/scripts/ai-smell"

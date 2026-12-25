@@ -8,7 +8,7 @@
 
 <p><a href="https://github.com/habinsong/GeminiToGenius/releases">릴리즈</a> · <a href="docs/product/getting-started.md">설치 안내</a> · <a href="docs/verification/README.md">검증 기록과 한계</a> · <a href="CHANGELOG.md">변경 기록</a></p>
 
-<p>GTG 3.3.4는 Antigravity 데스크톱과 IDE, Antigravity CLI, Gemini CLI를 지원합니다.</p>
+<p>GTG 3.3.5는 macOS, Linux, Windows에서 Antigravity 데스크톱과 IDE, Antigravity CLI, Gemini CLI를 지원합니다.</p>
 
 </div>
 
@@ -27,7 +27,7 @@
 
 ## 설치
 
-macOS 또는 Linux 환경, Python 3.10 이상, Git이 필요하며, 외부 Python 패키지는 없어도 됩니다.
+macOS, Linux 또는 Windows 환경, Python 3.10 이상, Git이 필요하며, 외부 Python 패키지는 없어도 됩니다.
 
 ```bash
 git clone https://github.com/habinsong/GeminiToGenius.git
@@ -35,7 +35,15 @@ cd GeminiToGenius
 bash scripts/install.sh
 ```
 
-설치 상태 확인과 제거는 아래 명령으로 수행합니다.
+Windows에서는 PowerShell이나 명령 프롬프트에서 다음처럼 설치합니다.
+
+```powershell
+git clone https://github.com/habinsong/GeminiToGenius.git
+cd GeminiToGenius
+py -3 scripts\install.py
+```
+
+설치 상태 확인과 제거는 아래 명령으로 수행합니다. Windows에서는 `python3` 대신 `py -3`을 씁니다.
 
 ```bash
 python3 scripts/install.py doctor

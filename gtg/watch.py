@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import stat
 
+from .links import is_link, link_info
 from .spec import private, relative
 
 
@@ -64,7 +65,7 @@ def scope_size(root: Path, watched: list[str], *,
             seen.add(name)
             try:
                 info = os.lstat(location)
-                if stat.S_ISDIR(info.st_mode):
+                if stat.S_ISDIR(info.st_mode) and not link_info(info):
                     pending += [(path, child, child + "/") for path, child in names_in(location, prefix)]
                     continue
             except OSError:
@@ -121,7 +122,7 @@ def fingerprint(root: Path, watched: list[str], known: dict | None = None) -> st
         parent = root
         for part in Path(name).parts[:-1]:
             parent = parent / part
-            if parent.is_symlink():
+            if is_link(parent):
                 raise ValueError("검증 대상의 심볼릭 링크는 지원하지 않습니다.")
         pending = [(location, name, prefix)]
         while pending:
@@ -133,6 +134,8 @@ def fingerprint(root: Path, watched: list[str], known: dict | None = None) -> st
             except FileNotFoundError:
                 records[name] = "missing"
                 continue
+            if link_info(info):
+                raise ValueError("검증 대상의 심볼릭 링크는 지원하지 않습니다.")
             if stat.S_ISDIR(info.st_mode):
                 records[name] = "directory"
                 pending += [(path, child, child + "/") for path, child in names_in(location, prefix)]
@@ -142,8 +145,6 @@ def fingerprint(root: Path, watched: list[str], known: dict | None = None) -> st
                 if files > MAX_WATCH_FILES or size > MAX_WATCH_BYTES:
                     raise ValueError("검증 대상이 상한을 넘었습니다. watch 범위를 좁히세요.")
                 records[name] = f"{stat.S_IMODE(info.st_mode):o}:{content_digest(location, info, known)}"
-            elif stat.S_ISLNK(info.st_mode):
-                raise ValueError("검증 대상의 심볼릭 링크는 지원하지 않습니다.")
             else:
                 raise ValueError("검증 대상에 일반 파일이 아닌 항목이 있습니다.")
     return hashlib.sha256(json.dumps(records, sort_keys=True).encode()).hexdigest()

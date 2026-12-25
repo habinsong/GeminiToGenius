@@ -76,7 +76,12 @@ def save(path: Path, record: dict):
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
         json.dump(record, stream)
-    os.replace(temporary, path)
+    try:
+        os.replace(temporary, path)
+    except OSError:
+        # Windows는 다른 훅이 읽는 중인 파일을 바꾸지 못합니다. 이번 기록은 버리고 다음에 다시 안내합니다.
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def prune(directory: Path):

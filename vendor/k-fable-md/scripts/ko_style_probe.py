@@ -189,7 +189,7 @@ def main(argv):
         return 2
     try:
         if args[0] == "-":
-            raw = sys.stdin.read(MAX_BYTES)
+            raw = sys.stdin.buffer.read(MAX_BYTES).decode("utf-8", errors="replace")
         else:
             p = Path(args[0])
             if p.stat().st_size > MAX_BYTES:
@@ -209,4 +209,6 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    # Windows의 파이프는 지역 코드 페이지를 써서 한글 결과가 깨진다.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main(sys.argv))

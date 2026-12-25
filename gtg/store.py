@@ -15,11 +15,9 @@ import sqlite3
 import time
 import uuid
 
-try:
-    import fcntl
-except ImportError:  # 윈도우에는 없습니다. 이때는 PID 판단으로 물러납니다.
-    fcntl = None
-
+from .links import is_link, through_link
+from .locks import acquire, release
+from .processes import pid_alive
 from .spec import evidential, validate
 from .watch import task_scope
 from .code_contract import ensure_sources
@@ -31,16 +29,16 @@ def lock_path(state: Path, run_id: int) -> Path:
 
 def hold(path: Path) -> int | None:
     """실행하는 동안만 유지되는 잠금을 잡습니다. 잠글 수 없으면 None입니다."""
-    if fcntl is None:
-        return None
     try:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
     except OSError:
         return None
     try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        held = acquire(descriptor)
     except OSError:
+        held = False
+    if not held:
         os.close(descriptor)
         return None
     return descriptor
@@ -48,48 +46,34 @@ def hold(path: Path) -> int | None:
 
 def running(path: Path) -> bool | None:
     """잠금을 붙잡은 프로세스가 남아 있는지 봅니다. 판단할 수 없으면 None입니다."""
-    if fcntl is None or not path.exists():
+    if not path.exists():
         return None
     try:
         descriptor = os.open(path, os.O_RDWR)
     except OSError:
         return None
     try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        # 소유 프로세스나 잠금을 물려받은 검사 프로세스가 아직 살아 있습니다.
-        return True
+        if not acquire(descriptor):
+            # 소유 프로세스나 잠금을 물려받은 검사 프로세스가 아직 살아 있습니다.
+            return True
+        release(descriptor)
+        return False
     except OSError:
         return None
-    else:
-        fcntl.flock(descriptor, fcntl.LOCK_UN)
-        return False
     finally:
         os.close(descriptor)
-
-
-def pid_alive(pid: int) -> bool:
-    """잠금 기록이 없는 예전 실행에만 씁니다. PID만으로는 신원을 확인하지 못합니다."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        # 다른 사용자의 프로세스입니다. 이 상태 파일을 만든 검사는 여기에 해당하지 않습니다.
-        return False
-    return True
 
 
 class Store:
     def __init__(self, path: Path):
         self.path = path = path.absolute()
         self.locks: dict[int, int] = {}
-        if any(p.is_symlink() for p in [path, *path.parents]):
+        if through_link(path):
             raise ValueError("상태 저장 경로에 심볼릭 링크를 사용할 수 없습니다.")
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         ignore = path.parent / ".gitignore"
         # 상태 폴더가 사용자 저장소의 추적 목록에 나타나지 않게 합니다. 사용자 파일은 덮어쓰지 않습니다.
-        if path.parent.name == ".gtg" and not ignore.exists() and not ignore.is_symlink():
+        if path.parent.name == ".gtg" and not ignore.exists() and not is_link(ignore):
             ignore.write_text("*\n", encoding="utf-8")
         try:
             descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)

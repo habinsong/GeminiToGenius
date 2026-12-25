@@ -7,14 +7,16 @@ import os
 from pathlib import Path
 import re
 import stat
+import time
 import uuid
 
 from .legacy import LINKS
+from .links import is_link, through_link
 from .platforms import INSTALL_ROOTS, NAME
 
 
 def exists(path: Path) -> bool:
-    return path.exists() or path.is_symlink()
+    return path.exists() or is_link(path)
 
 
 def identity(path: Path) -> list[int] | None:
@@ -26,11 +28,26 @@ def identity(path: Path) -> list[int] | None:
 
 
 def sync_directory(path: Path):
+    if os.name == "nt":
+        # Windows는 폴더를 파일처럼 열어 동기화할 수 없습니다. 이름 변경은 NTFS의 기록으로 보호됩니다.
+        return
     descriptor = os.open(path, os.O_RDONLY)
     try:
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def rename(source: Path, target: Path):
+    """Windows는 훅이나 백신이 폴더 안의 파일을 읽는 동안 이동을 거부하므로 잠시 다시 시도합니다."""
+    for left in range(24, -1, -1):
+        try:
+            source.rename(target)
+            return
+        except PermissionError:
+            if os.name != "nt" or not left or exists(target):
+                raise
+            time.sleep(0.2)
 
 
 def durable_json(path: Path, value: dict):
@@ -49,8 +66,9 @@ def durable_json(path: Path, value: dict):
 
 def sync_tree(root: Path):
     for path in root.rglob("*"):
-        if path.is_file() and not path.is_symlink():
-            with path.open("rb") as stream:
+        if path.is_file() and not is_link(path):
+            # Windows의 동기화에는 쓰기로 연 파일이 필요합니다.
+            with path.open("r+b" if os.name == "nt" else "rb") as stream:
                 os.fsync(stream.fileno())
     directories = sorted((p for p in root.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True)
     for directory in [*directories, root]:
@@ -64,7 +82,7 @@ class MoveJournal:
         self.root = root.absolute()
         self.working = working.absolute()
         self.path = self.working / "pending.json"
-        if self.path.is_symlink():
+        if is_link(self.path):
             raise ValueError("설치 기록에 심볼릭 링크를 사용할 수 없습니다.")
 
     def allowed(self, name: str) -> Path:
@@ -82,7 +100,7 @@ class MoveJournal:
             internal = bool(re.fullmatch(r"(?:stage|backup|removed|legacy)-[A-Za-z0-9_-]+", first))
         if path not in targets and not internal:
             raise ValueError("설치기가 관리하지 않는 경로가 기록에 있습니다.")
-        if any(parent.is_symlink() for parent in path.parents):
+        if through_link(path.parent):
             raise ValueError("설치 기록의 부모 경로가 심볼릭 링크입니다.")
         return path
 
@@ -129,7 +147,7 @@ class MoveJournal:
     def move(self, source: Path, target: Path):
         if exists(target):
             raise ValueError("이동 대상에 다른 파일이 생겼습니다. 덮어쓰지 않습니다.")
-        source.rename(target)
+        rename(source, target)
         sync_directory(source.parent)
         if source.parent != target.parent:
             sync_directory(target.parent)

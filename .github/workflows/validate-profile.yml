@@ -46,3 +46,47 @@ jobs:
           bash scripts/install.sh uninstall --home "$RUNNER_TEMP/gtg-detect"
       - name: 현재 코드 문서 최신성 검사
         run: python3 scripts/catalog.py --check
+
+  windows:
+    strategy:
+      matrix:
+        python: ['3.10', '3.14']
+    runs-on: windows-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - name: 저장소의 폴더 링크를 그대로 받기
+        run: git config --global core.symlinks true
+
+      - name: 저장소 확인
+        uses: actions/checkout@v6
+
+      - name: Python 준비
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: 실행·훅·설치·실패 복구와 윤문 엔진 시험
+        run: python scripts/run_tests.py --slowest 10
+
+      # 사용자가 쓰는 cmd와 Windows PowerShell에서 같은 명령을 실행합니다.
+      - name: cmd에서 설치, 검사, 제거
+        shell: cmd
+        run: |
+          python scripts\install.py --home "%RUNNER_TEMP%\gtg home" || exit /b 1
+          python scripts\install.py doctor --home "%RUNNER_TEMP%\gtg home" || exit /b 1
+          python scripts\install.py uninstall --home "%RUNNER_TEMP%\gtg home" || exit /b 1
+
+      - name: Windows PowerShell에서 감지된 호스트와 Gemini CLI 설치, 검사, 제거
+        shell: powershell
+        run: |
+          $detect = "$env:RUNNER_TEMP\감지 시험"
+          New-Item -ItemType Directory -Force "$detect\.gemini\config", "$detect\.gemini\antigravity-cli" | Out-Null
+          Set-Content "$detect\.gemini\config\config.json" '{}'
+          Set-Content "$detect\.gemini\antigravity-cli\settings.json" '{}'
+          foreach ($command in 'install', 'doctor', 'uninstall') {
+            python scripts\install.py $command --home $detect
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            python scripts\install.py $command --platform gemini-cli --home $detect
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }

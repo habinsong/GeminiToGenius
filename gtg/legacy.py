@@ -31,7 +31,7 @@ def prepare_migration(home: Path, working: Path) -> tuple[Path | None, list[tupl
 
 
 def restore_moves(home: Path, backup: Path) -> list[tuple[Path, Path]]:
-    metadata = json.loads((backup / "legacy.json").read_text())
+    metadata = json.loads((backup / "legacy.json").read_text(encoding="utf-8"))
     if metadata.get("home") != str(home) or not isinstance(metadata.get("links"), list):
         raise ValueError("이 홈 디렉터리의 이전 링크 기록이 아닙니다.")
     names = metadata["links"]

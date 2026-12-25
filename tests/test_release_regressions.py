@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-import signal
 import shutil
 import sys
 import tempfile
@@ -16,6 +15,7 @@ from gtg.package import build
 from gtg.runner import execute
 from gtg.watch import fingerprint
 from gtg.store import Store
+from host import fake_program, kill
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,11 +49,9 @@ class ReplayReleaseTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "invalid")
         self.assertEqual(result["checks"][0]["reason"], "changed_during_check")
 
-    @unittest.skipUnless(os.name == "posix", "프로세스 그룹은 POSIX에서 검사합니다.")
     def test_replay_rejects_and_terminates_background_children(self):
         self.child_scenario(timeout=False)
 
-    @unittest.skipUnless(os.name == "posix", "프로세스 그룹은 POSIX에서 검사합니다.")
     def test_replay_timeout_terminates_the_child_group(self):
         self.child_scenario(timeout=True)
 
@@ -73,10 +71,7 @@ class ReplayReleaseTests(unittest.TestCase):
             self.assertEqual(result["checks"][0]["reason"], "timeout" if timeout else "background_processes")
         finally:
             if (self.root / "child.pid").exists():
-                try:
-                    os.kill(int((self.root / "child.pid").read_text()), signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+                kill(int((self.root / "child.pid").read_text()))
 
 
 class ScopeReleaseTests(unittest.TestCase):
@@ -98,10 +93,7 @@ class InstallReleaseTests(unittest.TestCase):
 
     def fake_agy(self, code=0):
         folder = self.root / "bin"
-        folder.mkdir()
-        path = folder / "agy"
-        path.write_text(f"#!/bin/sh\ntouch '{self.root / 'registered'}'\nexit {code}\n")
-        path.chmod(0o755)
+        fake_program(folder, "agy", f"open({str(self.root / 'registered')!r}, 'w').close()\nraise SystemExit({code})\n")
         return patch.dict(os.environ, {"PATH": str(folder) + os.pathsep + os.environ["PATH"]})
 
     def test_custom_home_install_does_not_touch_the_real_host_registry(self):

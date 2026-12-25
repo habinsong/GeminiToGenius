@@ -10,6 +10,7 @@ import sys
 
 from .runner import CommandCancelled, cancellation_signals, execute, status
 from .sessions import Sessions, key
+from .links import through_link
 from .spec import sensitive
 from .store import Store
 from .certificate import build as certificate, replay
@@ -21,17 +22,17 @@ from .testing import run_unittest
 from .structure import review as review_structure
 from .lessons import recent as recent_lessons, record as record_lesson
 from .platforms import PLATFORMS
-from .render import emit
+from .render import emit, utf8_output
 
 
 def read_document(path: Path) -> dict:
-    if sensitive(path) or any(p.is_symlink() for p in [path, *path.parents]):
+    if sensitive(path) or through_link(path):
         raise ValueError("민감 경로나 심볼릭 링크를 작업 문서로 읽지 않습니다.")
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def write_document(path: Path, document: dict):
-    if sensitive(path) or any(p.is_symlink() for p in [path, *path.parents]):
+    if sensitive(path) or through_link(path):
         raise ValueError("민감 경로나 심볼릭 링크에 문서를 쓰지 않습니다.")
     path.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -303,4 +304,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    utf8_output()
     raise SystemExit(main())

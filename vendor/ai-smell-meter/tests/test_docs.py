@@ -1,4 +1,5 @@
 """문서와 구조 점검: 스킬 형식, 생성 문서의 최신성, 파일 크기, 소스의 보이지 않는 문자."""
+import os
 import pathlib
 import re
 import subprocess
@@ -120,6 +121,7 @@ class Hygiene(unittest.TestCase):
                 for banned in ("Co-Authored-By", "Generated with Claude Code", "claude.ai/code/session"):
                     self.assertNotIn(banned, t, f"{p.relative_to(ROOT)}: {banned}")
 
+    @unittest.skipUnless(os.name == "posix", "Windows 파일에는 실행 권한 비트가 없다")
     def test_launchers_are_executable(self):
         for rel in ("install.py", "bin/ai-smell", "skills/ai-smell-polish/scripts/ai-smell"):
             self.assertTrue((ROOT / rel).stat().st_mode & 0o111, rel)

@@ -10,6 +10,7 @@ import unittest
 from gtg.certificate import build, digest, replay
 from gtg.runner import execute
 from gtg.store import Store
+from host import SUCCEED
 
 
 def spec(goal="합계 함수를 고칩니다."):
@@ -162,7 +163,7 @@ class InstalledCertificateTests(unittest.TestCase):
             (workspace / "total.py").write_text("VALUE = 1\n")
             document = {"schema_version": 1, "goal": "셸 명령은 관찰되지 않습니다.", "checks": [
                 {"id": "shell", "criterion": "셸 명령이 성공합니다.",
-                 "argv": ["/bin/sh", "-c", "exit 0"], "watch": ["total.py"]}]}
+                 "argv": SUCCEED, "watch": ["total.py"]}]}
             (workspace / "task.json").write_text(json.dumps(document))
 
             def command(*args, expect=0):

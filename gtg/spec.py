@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import math
-from pathlib import Path, PurePosixPath
+import os
+from pathlib import Path, PureWindowsPath
 import re
 
 from .code_contract import normalize as normalize_code_contract
@@ -20,8 +21,17 @@ MAX_RESUMES = 8
 NO_EVIDENCE = {"true", ":", "echo", "printf", "yes", "test", "[", "sleep", "cat"}
 
 
+# Windows가 긴 이름 대신 받는 8.3 이름입니다. `ENV~1`로 `.env`를 열 수 있습니다.
+SHORT_NAME = re.compile(r"~\d+(?:\.[^.]{0,3})?\Z")
+
+
+def plain(part: str) -> str:
+    """Windows는 이름 끝의 공백과 마침표를 버리고 `:` 뒤를 같은 파일의 다른 스트림으로 봅니다."""
+    return part.split(":")[0].rstrip(" .") or part if os.name == "nt" else part
+
+
 def sensitive(path: Path) -> bool:
-    parts = tuple(part.casefold() for part in path.parts)
+    parts = tuple(plain(part).casefold() for part in path.parts)
     return (bool(set(parts) & {".ssh", ".aws", ".kube"})
             or any(part == ".env" or part.startswith(".env.") or Path(part).suffix in {".key", ".pem"}
                    or part in {"id_rsa", "id_ed25519"} for part in parts)
@@ -29,7 +39,7 @@ def sensitive(path: Path) -> bool:
 
 
 def private(path: Path) -> bool:
-    return (sensitive(path) or bool({part.casefold() for part in path.parts} & PRIVATE_DIRS)
+    return (sensitive(path) or bool({plain(part).casefold() for part in path.parts} & PRIVATE_DIRS)
             or path.suffix.casefold() == ".pyc" or path.name.casefold() == ".ds_store")
 
 
@@ -37,8 +47,11 @@ def relative(value: str) -> Path:
     if not isinstance(value, str) or not value or "\0" in value:
         raise ValueError("검증 경로가 비어 있거나 올바르지 않습니다.")
     path = Path(value)
-    if path.is_absolute() or ".." in path.parts or private(path):
+    # Windows의 `/etc`와 `C:이름`은 절대 경로가 아닌데도 작업공간 밖을 가리키므로 anchor로 봅니다.
+    if path.anchor or ".." in path.parts or private(path):
         raise ValueError("검증 경로는 작업공간 내부의 비민감 경로여야 합니다.")
+    if os.name == "nt" and any(plain(part) != part or SHORT_NAME.search(part) for part in path.parts):
+        raise ValueError("Windows에서 다른 파일을 가리킬 수 있는 이름입니다. 실제 파일 이름을 그대로 적으세요.")
     return path
 
 
@@ -81,6 +94,7 @@ def validate(spec: dict) -> dict:
 def evidential(spec: dict) -> dict:
     """새 작업 등록에만 적용합니다. 저장된 기존 명세는 그대로 읽습니다."""
     for check in spec["checks"]:
-        if PurePosixPath(check["argv"][0]).name.casefold() in NO_EVIDENCE:
+        # PureWindowsPath는 /와 \\를 모두 구분자로 봅니다.
+        if PureWindowsPath(check["argv"][0]).name.casefold().removesuffix(".exe") in NO_EVIDENCE:
             raise ValueError("결과를 만들지 않는 명령은 완료 증거가 될 수 없습니다. 실제 테스트·빌드·결과 검사를 등록하세요.")
     return spec

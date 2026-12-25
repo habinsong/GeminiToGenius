@@ -46,7 +46,8 @@ print("\\n" + json.dumps({"found": found, "errors": loader.errors}))
 
 def python(folder: Path, start: str, *arguments: str) -> subprocess.CompletedProcess:
     path = os.pathsep.join(filter(None, [str(folder / start), str(folder), os.environ.get("PYTHONPATH", "")]))
-    return subprocess.run([sys.executable, "-B", *arguments], cwd=folder, capture_output=True, text=True,
+    # 시험의 출력만 UTF-8로 고정합니다. 시험이 띄우는 제품 프로세스에는 이어지지 않아 기본 인코딩의 결함이 드러납니다.
+    return subprocess.run([sys.executable, "-B", "-X", "utf8", *arguments], cwd=folder, capture_output=True, text=True,
                           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=TIMEOUT,
                           env={**os.environ, "PYTHONPATH": path, "PYTHONDONTWRITEBYTECODE": "1"})
 
@@ -112,4 +113,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     raise SystemExit(main())

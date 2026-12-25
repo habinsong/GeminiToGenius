@@ -9,6 +9,7 @@ import time
 import unittest
 
 from gtg.install import install
+from host import INSTALLER
 from isolated_cache import isolate_cache
 
 
@@ -129,8 +130,7 @@ class ConcurrentCommandTests(unittest.TestCase):
     def test_simultaneous_installs_leave_one_valid_package(self):
         from gtg.install import doctor
 
-        processes = [subprocess.Popen(["bash", str(ROOT / "scripts/install.sh"),
-                                       "--workspace", str(self.workspace)],
+        processes = [subprocess.Popen([*INSTALLER, "--workspace", str(self.workspace)],
                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                      for _ in range(4)]
         outcomes = []

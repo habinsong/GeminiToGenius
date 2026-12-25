@@ -1,11 +1,24 @@
 # 설치와 첫 사용
 
-macOS 또는 Linux, Python 3.10 이상, Git만 있으면 되며 외부 Python 패키지는 필요 없습니다.
+macOS, Linux 또는 Windows에 Python 3.10 이상과 Git만 있으면 되며 외부 Python 패키지는 필요 없습니다.
 
 ```bash
 git clone https://github.com/habinsong/GeminiToGenius.git
 bash GeminiToGenius/scripts/install.sh
 ```
+
+## Windows
+
+PowerShell이나 명령 프롬프트에서 실행합니다. 이 문서의 다른 명령도 `bash scripts/install.sh`나 `python3 scripts/install.py` 자리에 `py -3 scripts\install.py`를 넣으면 됩니다.
+
+```powershell
+git clone https://github.com/habinsong/GeminiToGenius.git
+py -3 GeminiToGenius\scripts\install.py
+```
+
+훅은 설치할 때 쓴 Python의 실행 파일을 직접 부릅니다. 그 Python을 지우거나 다른 버전으로 바꾸면 훅이 실행되지 않으므로, 새 Python으로 설치기를 한 번 더 실행해 주십시오. `doctor`가 이 상태를 찾아 알려 줍니다.
+
+## 호스트 감지
 
 설치기는 홈 디렉터리의 호스트 설정 파일로 호스트를 감지해 각각에 플러그인을 설치합니다. 감지된 호스트가 없으면 Antigravity 전역 경로가 기본 대상이며, 호스트별 설치 상태는 실행 결과의 `hosts` 항목에서 확인할 수 있습니다.
 

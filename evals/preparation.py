@@ -51,6 +51,6 @@ def prepare(case_id: str, target: Path, profile: str = "baseline", *,
                 "definition_digest": definition_digest(), "baseline": snapshot(workspace), "git_baseline": git_baseline,
                 "prompt_sha256": hashlib.sha256((case["prompt"] + "\n").encode()).hexdigest(),
                 "preparation_environment": environment_info(), "seeded_progress": seeded, "runtime_observation": None}
-    (target / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
-    (target / "prompt.txt").write_text(case["prompt"] + "\n", encoding="utf-8")
+    (target / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (target / "prompt.txt").write_text(case["prompt"] + "\n", encoding="utf-8", newline="\n")
     return {"trial": str(target), "workspace": str(workspace), "prompt": case["prompt"], "model_called": False}

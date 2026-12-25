@@ -12,6 +12,7 @@ from gtg.hooks import handle
 from gtg.install import destination, detected, hosts_for, install
 from gtg.package import build, verify
 from gtg.sessions import key
+from host import INSTALLER, fake_program
 from isolated_cache import isolate_cache
 
 
@@ -37,11 +38,9 @@ class AntigravityCliPackageTests(unittest.TestCase):
     def test_cli_install_registers_the_plugin_with_the_host(self):
         """파일만 놓아 두면 agy가 플러그인을 읽지 않습니다. 등록 명령까지 실행해야 합니다."""
         fake = self.root / "bin"
-        fake.mkdir()
         log = self.root / "agy-calls.log"
-        (fake / "agy").write_text(f'#!/bin/sh\necho "$@" >> "{log}"\nexit 0\n', encoding="utf-8")
-        (fake / "agy").chmod(0o755)
-        with unittest.mock.patch.dict(os.environ, {"PATH": f"{fake}:{os.environ['PATH']}"}), \
+        fake_program(fake, "agy", f"import sys\nopen({str(log)!r}, 'a', encoding='utf-8').write(' '.join(sys.argv[1:]))\n")
+        with unittest.mock.patch.dict(os.environ, {"PATH": f"{fake}{os.pathsep}{os.environ['PATH']}"}), \
                 unittest.mock.patch("gtg.install.Path.home", return_value=self.root):
             report = install(ROOT, self.root, "antigravity-cli", "global")
         self.assertEqual(report["host_registration"], {"registered": True})
@@ -49,7 +48,7 @@ class AntigravityCliPackageTests(unittest.TestCase):
         self.assertEqual(log.read_text(encoding="utf-8").strip(), f"plugin install {target}")
 
     def test_missing_host_binary_reports_the_manual_command_instead_of_failing(self):
-        with unittest.mock.patch("gtg.install.shutil.which", return_value=None), \
+        with unittest.mock.patch("gtg.install.find_program", return_value=None), \
                 unittest.mock.patch("gtg.install.Path.home", return_value=self.root):
             report = install(ROOT, self.root, "antigravity-cli", "global")
         self.assertTrue(report["ok"], "등록 도구가 없다고 설치가 실패하지 않습니다.")
@@ -122,7 +121,7 @@ class HostDetectionTests(unittest.TestCase):
     def test_one_command_installs_checks_and_removes_every_detected_host(self):
         self.marker(".gemini/config/config.json")
         self.marker(".gemini/antigravity-cli/settings.json")
-        command = ["bash", str(ROOT / "scripts/install.sh")]
+        command = INSTALLER
         home = ["--home", str(self.root)]
         installed = subprocess.run(command + home, capture_output=True, text=True)
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
@@ -144,7 +143,7 @@ class HostDetectionTests(unittest.TestCase):
         blocked = self.root / ".gemini/antigravity-cli/plugins/geminitogenius"
         blocked.mkdir(parents=True)
         (blocked / "user.md").write_text("사용자 파일")
-        result = subprocess.run(["bash", str(ROOT / "scripts/install.sh"), "--home", str(self.root)],
+        result = subprocess.run([*INSTALLER, "--home", str(self.root)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         report = json.loads(result.stdout)

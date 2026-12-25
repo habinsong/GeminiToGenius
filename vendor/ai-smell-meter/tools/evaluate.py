@@ -20,6 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "skills", "ai-smell-polish", "scripts"))
 
 from ai_smell.detect import analyze  # noqa: E402
+from ai_smell.textutil import utf8_output  # noqa: E402
 
 
 def wilson(k, n, z=1.96):
@@ -161,4 +162,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_output()
     main()

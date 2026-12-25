@@ -34,6 +34,12 @@ _ABBREV = {"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g"
 _END = re.compile(r"[.!?…。！？]+[\"'”’)\]」』]*")
 
 
+def utf8_output() -> None:
+    """Windows의 파이프는 지역 코드 페이지와 CRLF를 써서 교정문이 깨지므로 진입점에서 부른다."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace", newline="\n")
+
+
 def read_input(path: Optional[str], text: Optional[str]) -> str:
     """파일, 표준 입력('-'), 직접 문자열 중 하나에서 읽는다."""
     if text is not None:
@@ -46,6 +52,8 @@ def read_input(path: Optional[str], text: Optional[str]) -> str:
             raw = fh.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError(f"입력이 {MAX_BYTES}바이트를 넘는다: {path or '표준 입력'}")
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", errors="replace")   # Windows PowerShell 5.1의 `>`가 만드는 파일
     return raw.decode("utf-8", errors="replace")
 
 

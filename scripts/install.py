@@ -5,5 +5,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gtg.install import main
+from gtg.render import utf8_output
 
+utf8_output()
 raise SystemExit(main())

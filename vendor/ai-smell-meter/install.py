@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "skills", "ai-smell-polish", "scripts"))
 
 from ai_smell.cli import main  # noqa: E402
 from ai_smell.samples import AI_STRONG  # noqa: E402
+from ai_smell.textutil import utf8_output  # noqa: E402
 
 
 def demo() -> int:
@@ -45,4 +46,5 @@ def run(argv):
 
 
 if __name__ == "__main__":
+    utf8_output()
     sys.exit(run(sys.argv[1:]))

@@ -56,4 +56,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        # Windows의 파이프는 지역 코드 페이지를 써서 한글 결과가 깨지거나 쓰기가 실패합니다.
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     raise SystemExit(main())

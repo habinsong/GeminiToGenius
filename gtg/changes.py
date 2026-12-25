@@ -9,6 +9,8 @@ from pathlib import Path
 import subprocess
 
 from .inspection import ChangedDuringRead, read_text, workspace_path
+from .links import is_link
+from .processes import find_program
 from .spec import private
 
 
@@ -23,8 +25,11 @@ SKIP_DIRS = {"node_modules", ".venv", "venv", "site-packages", "build", "dist", 
 
 
 def git(root: Path, *args: str, stdin: bytes = b"") -> bytes:
+    program = find_program("git")
+    if program is None:
+        raise ValueError("git을 찾지 못했습니다.")
     try:
-        process = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(root), *args],
+        process = subprocess.run([program, "-c", "core.fsmonitor=false", "-C", str(root), *args],
                                  input=stdin, capture_output=True, timeout=60, env={**os.environ, **GIT_ENV})
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError("git을 실행하지 못했습니다.") from error
@@ -86,7 +91,7 @@ def walk(root: Path, start: str) -> list[str]:
         folders[:] = sorted(f for f in folders if f not in SKIP_DIRS and not private(Path(f)))
         for name in sorted(files):
             path = Path(directory, name)
-            if not path.is_symlink():
+            if not is_link(path):
                 found.append(path.relative_to(root).as_posix())
             if len(found) > MAX_SELECTED:
                 raise ValueError(f"검사할 파일이 {MAX_SELECTED}개를 넘습니다. 경로를 좁히세요.")
@@ -100,7 +105,7 @@ def expand(root: Path, wanted: list[str]) -> set[str]:
     chosen = set()
     for name in wanted:
         target = root / name
-        chosen.update(walk(root, name) if target.is_dir() and not target.is_symlink() else [name])
+        chosen.update(walk(root, name) if target.is_dir() and not is_link(target) else [name])
     return chosen
 
 

@@ -45,7 +45,7 @@ def save(payload: dict, text: str) -> Path | None:
     import os
 
     descriptor, path = open_log(Path(folder) / "gtg-outputs", f"step-{step}")
-    with os.fdopen(descriptor, "w", encoding="utf-8", errors="replace") as stream:
+    with os.fdopen(descriptor, "w", encoding="utf-8", errors="replace", newline="\n") as stream:
         stream.write(text)
     return path
 

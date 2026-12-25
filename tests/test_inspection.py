@@ -11,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from gtg.inspection import inspect as inspect_files, read_range
+from host import WINDOWS, junction
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +42,7 @@ class InspectionTests(unittest.TestCase):
         self.assertFalse((self.root / ".gtg").exists())
 
     def test_partial_read_is_labelled_and_can_resume(self):
-        (self.root / "large.py").write_text("first\nsecond\nthird\n")
+        (self.root / "large.py").write_text("first\nsecond\nthird\n", newline="\n")
         first = self.inspect("large.py", options=("--max-bytes", "6"))["files"][0]
         self.assertFalse(first["complete"])
         self.assertFalse(first["range_complete"])
@@ -56,7 +57,7 @@ class InspectionTests(unittest.TestCase):
         self.assertIsNone(remaining["next_line"])
 
     def test_range_reports_only_requested_lines(self):
-        (self.root / "code.py").write_text("a\nb\nc\nd\n")
+        (self.root / "code.py").write_text("a\nb\nc\nd\n", newline="\n")
         file = self.inspect("code.py", options=("--start-line", "2", "--end-line", "3"))["files"][0]
         self.assertEqual(file["text"], "b\nc\n")
         self.assertEqual(file["end_line"], 3)
@@ -66,7 +67,7 @@ class InspectionTests(unittest.TestCase):
         self.assertEqual(file["status"], "ok")
 
     def test_later_files_are_reported_when_budget_is_used_up(self):
-        (self.root / "a.py").write_text("abcdef\n")
+        (self.root / "a.py").write_text("abcdef\n", newline="\n")
         (self.root / "b.py").write_text("later\n")
         result = self.inspect("a.py", "b.py", options=("--max-bytes", "7"))
         self.assertEqual(result["content_bytes"], 7)
@@ -109,8 +110,14 @@ class InspectionTests(unittest.TestCase):
         def replace_after_read(stream, *args):
             result = read_range(stream, *args)
             replacement = self.root / "replacement"
-            replacement.write_text("new source\n")
-            replacement.replace(path)
+            replacement.write_text("new longer source\n")
+            if WINDOWS:
+                # 읽는 중인 파일은 바꿔 끼울 수 없습니다. 같은 파일에 덮어쓰는 편집기는 막지 못합니다.
+                with self.assertRaises(PermissionError):
+                    replacement.replace(path)
+                path.write_text("new longer source\n")
+            else:
+                replacement.replace(path)
             return result
         with patch("gtg.inspection.read_range", side_effect=replace_after_read):
             file = inspect_files(self.root, ["source.py"])["files"][0]
@@ -118,6 +125,7 @@ class InspectionTests(unittest.TestCase):
         self.assertFalse(file["complete"])
         self.assertEqual(file["text"], "")
 
+    @unittest.skipIf(WINDOWS, "Windows는 파일을 읽는 동안 상위 폴더의 이름을 바꾸지 못합니다.")
     def test_parent_directory_replacement_is_not_followed(self):
         folder = self.root / "code"
         folder.mkdir()
@@ -133,7 +141,7 @@ class InspectionTests(unittest.TestCase):
         self.assertFalse(file["complete"])
 
     def test_unicode_line_is_never_returned_as_a_broken_prefix(self):
-        (self.root / "한글.py").write_text("사진\n")
+        (self.root / "한글.py").write_text("사진\n", encoding="utf-8", newline="\n")
         file = self.inspect("한글.py", options=("--max-bytes", "4"))["files"][0]
         self.assertEqual(file["status"], "line_exceeds_budget")
         self.assertEqual(file["text"], "")
@@ -146,6 +154,26 @@ class InspectionTests(unittest.TestCase):
         self.assertFalse(file["range_complete"])
         self.assertEqual(file["text"], "")
 
+    @unittest.skipUnless(WINDOWS, "Windows의 폴더 연결입니다.")
+    def test_junction_inside_the_workspace_is_not_followed(self):
+        with tempfile.TemporaryDirectory() as outside:
+            (Path(outside) / "a.py").write_text("test-only-marker")
+            junction(self.root / "code", Path(outside))
+            result = inspect_files(self.root, ["code/a.py"])
+            os.rmdir(self.root / "code")
+        self.assertEqual(result["files"][0]["status"], "denied")
+        self.assertNotIn("test-only-marker", json.dumps(result))
+
+    @unittest.skipUnless(WINDOWS, "Windows가 같은 파일로 여는 다른 이름입니다.")
+    def test_alternative_names_of_a_private_file_are_refused(self):
+        (self.root / ".env").write_text("test-only-marker")
+        for name in (".env.", ".env ", ".env::$DATA", ".ENV", "ENV~1", "/.env", self.root.drive + ".env"):
+            with self.subTest(name=name):
+                result = inspect_files(self.root, [name])
+                self.assertEqual(result["files"][0]["status"], "denied")
+                self.assertNotIn("test-only-marker", json.dumps(result))
+
+    @unittest.skipIf(WINDOWS, "Windows는 폴더 기준으로 여는 함수를 쓰지 않습니다.")
     def test_unsupported_platform_is_identified(self):
         (self.root / "code.py").write_text("value = 1\n")
         with patch("gtg.inspection.os.supports_dir_fd", set()):

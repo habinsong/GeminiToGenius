@@ -13,6 +13,7 @@ import time
 from .coverage import collector, executed_watch
 from .watch import fingerprint
 from .output import bound, compact, open_log
+from .processes import group_alive, start, terminate
 from .store import Store
 from .checkpoints import latest as latest_checkpoint
 from .code_contract import dependencies, summarize as summarize_code_contract
@@ -31,36 +32,14 @@ def cancellation_signals():
     def cancel(signum, frame):
         raise CommandCancelled(signum)
 
-    previous = signal.signal(signal.SIGTERM, cancel)
+    # SIGBREAK는 Windows에서 다른 프로세스가 보낼 수 있는 유일한 중단 신호입니다.
+    signals = [getattr(signal, name) for name in ("SIGTERM", "SIGBREAK") if hasattr(signal, name)]
+    previous = [signal.signal(signum, cancel) for signum in signals]
     try:
         yield
     finally:
-        signal.signal(signal.SIGTERM, previous)
-
-
-def group_alive(process: subprocess.Popen) -> bool:
-    if os.name != "posix":
-        return process.poll() is None
-    try:
-        os.killpg(process.pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        # 재사용된 PID가 다른 사용자의 프로세스를 가리킵니다. 우리가 만든 그룹이 아닙니다.
-        return False
-    return True
-
-
-def terminate(process: subprocess.Popen):
-    if os.name == "posix":
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            # 남의 프로세스 그룹은 종료하지 않습니다.
-            pass
-    else:
-        process.kill()
-    process.wait()
+        for signum, handler in zip(signals, previous):
+            signal.signal(signum, handler)
 
 
 def execute(store: Store, task_id: str, check_id: str) -> dict:
@@ -92,11 +71,10 @@ def execute(store: Store, task_id: str, check_id: str) -> dict:
             # 상태 DB에는 원문을 두지 않습니다. 검사별 마지막 출력만 비공개 로그에 남깁니다.
             descriptor, log = open_log(store.path.parent / "logs", f"{task_id}-{check_id}")
             try:
-                process = subprocess.Popen(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
-                                           stdout=descriptor, stderr=descriptor, env=session.environment(),
-                                           start_new_session=os.name == "posix",
-                                           # 실행 잠금을 물려줍니다. 소유자가 죽어도 검사가 살아 있으면 드러납니다.
-                                           pass_fds=store.inherited(run_id))
+                process = start(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
+                                stdout=descriptor, stderr=descriptor, env=session.environment(),
+                                # 실행 잠금을 물려줍니다. 소유자가 죽어도 검사가 살아 있으면 드러납니다.
+                                pass_fds=store.inherited(run_id))
             finally:
                 os.close(descriptor)
             store.attach_process(run_id, process.pid)

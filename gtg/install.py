@@ -5,15 +5,18 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import uuid
 
+from .links import is_link, through_link
+from .locks import acquire, release
 from .package import MANIFEST, NAME, build, verify
 from .platforms import HOST_MARKERS, INSTALL_ROOTS, PLATFORMS
+from .processes import find_program
+from .render import utf8_output
 from . import legacy
 from .install_journal import MoveJournal, sync_tree
 
@@ -31,33 +34,28 @@ def destination(root: Path, platform: str, scope: str) -> Path:
 def ignore_state(folder: Path):
     """`.gtg` 작업 폴더가 사용자 저장소에 나타나지 않게 합니다. 기존 파일은 덮어쓰지 않습니다."""
     ignore = folder / ".gitignore"
-    if folder.name == ".gtg" and folder.is_dir() and not ignore.exists() and not ignore.is_symlink():
+    if folder.name == ".gtg" and folder.is_dir() and not ignore.exists() and not is_link(ignore):
         ignore.write_text("*\n", encoding="utf-8")
 
 
 def safe_path(path: Path):
-    if any(parent.is_symlink() for parent in [path, *path.parents]):
+    if through_link(path):
         raise ValueError("설치 경로에 심볼릭 링크가 있습니다. 원본을 보존하고 설치를 중단합니다.")
 
 
 @contextmanager
 def lock(root: Path):
-    if os.name != "posix":
-        raise ValueError("현재 설치기는 macOS와 Linux에서 검증됩니다.")
-    import fcntl
     path = root / "install.lock"
     safe_path(path)
     root.mkdir(parents=True, exist_ok=True)
     ignore_state(root.parent if root.name == "installer" else root)
     with path.open("a") as stream:
-        try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise ValueError("다른 GTG 설치 작업이 진행 중입니다.") from error
+        if not acquire(stream.fileno()):
+            raise ValueError("다른 GTG 설치 작업이 진행 중입니다.")
         try:
             yield
         finally:
-            fcntl.flock(stream, fcntl.LOCK_UN)
+            release(stream.fileno())
 
 
 def register(platform: str, target: Path, *, active_home: bool = True) -> dict | None:
@@ -72,13 +70,13 @@ def register(platform: str, target: Path, *, active_home: bool = True) -> dict |
     if not active_home:
         return {"registered": False, "reason": "별도 홈 설치는 실제 호스트 등록을 변경하지 않습니다.",
                 "manual_command": f"agy plugin install {target}"}
-    command = shutil.which("agy")
+    command = find_program("agy")
     if command is None:
         return {"registered": False, "reason": "agy 실행 파일을 찾지 못했습니다.",
                 "manual_command": f"agy plugin install {target}"}
     try:
         done = subprocess.run([command, "plugin", "install", str(target)],
-                              capture_output=True, text=True, timeout=120)
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
     except (OSError, subprocess.SubprocessError) as error:
         return {"registered": False, "failed": True, "reason": type(error).__name__,
                 "manual_command": f"agy plugin install {target}"}
@@ -128,9 +126,9 @@ def install(source: Path, root: Path, platform: str, scope: str) -> dict:
         active_home = scope == "global" and root.resolve() == Path.home().resolve()
         shared = destination(root, "antigravity", "global")
         shared_backup = None
-        if platform == "antigravity-cli" and active_home and shutil.which("agy") and shared.exists():
+        if platform == "antigravity-cli" and active_home and find_program("agy") and shared.exists():
             safe_path(shared / MANIFEST)
-            metadata = json.loads((shared / MANIFEST).read_text())
+            metadata = json.loads((shared / MANIFEST).read_text(encoding="utf-8"))
             verify(shared, execute_hooks=False, installed=Path(metadata["installed_path"]))
             shared_backup = working / ("backup-" + uuid.uuid4().hex)
             shutil.copytree(shared, shared_backup, symlinks=True)
@@ -188,7 +186,7 @@ def restore(root: Path, platform: str, scope: str, backup: Path) -> dict:
     with lock(working):
         journal = MoveJournal(root, working)
         recovered = journal.recover()
-        metadata = json.loads((backup / MANIFEST).read_text())
+        metadata = json.loads((backup / MANIFEST).read_text(encoding="utf-8"))
         if metadata.get("installed_path") != str(target) or metadata.get("platform") != platform:
             raise ValueError("복구 대상과 원래 설치 경로가 다릅니다.")
         if target.exists() and not (target / MANIFEST).is_file():
@@ -216,7 +214,7 @@ def doctor(root: Path, platform: str, scope: str) -> dict:
     with lock(working):
         recovered = MoveJournal(root, working).recover()
         safe_path(target / MANIFEST)
-        metadata = json.loads((target / MANIFEST).read_text())
+        metadata = json.loads((target / MANIFEST).read_text(encoding="utf-8"))
         if metadata.get("platform") != platform:
             raise ValueError("설치 경로와 패키지 호스트가 다릅니다. 해당 호스트로 다시 설치하세요.")
         return {**verify(target), "version": metadata.get("version"),
@@ -310,4 +308,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    utf8_output()
     raise SystemExit(main())

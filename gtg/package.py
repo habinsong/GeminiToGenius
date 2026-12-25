@@ -11,10 +11,12 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import re
 
 from .inspection import open_regular
+from .links import is_link, through_link
 from .platforms import EVENTS, MAX_RULE_BYTES, MAX_RULE_CHARACTERS, NAME, PLATFORMS, antigravity
 from .spec import sensitive
 
@@ -31,10 +33,33 @@ INVISIBLE = re.compile(
 
 
 
+def interpreter() -> str:
+    """훅을 실행할 Python입니다. 가상 환경에서 설치해도 지워지지 않을 원래 실행 파일을 씁니다."""
+    return str(Path(getattr(sys, "_base_executable", "") or sys.executable).absolute())
+
+
+def hook_command(platform: str, runner: Path, event: str, python: str | None) -> str:
+    """호스트가 훅을 실행하는 셸에 맞춘 명령입니다. python은 Windows에서 쓸 실행 파일이고 그 밖에는 None입니다.
+
+    Antigravity는 macOS와 Linux에서 sh로, Windows에서 cmd.exe로 실행합니다(https://antigravity.google/docs/hooks,
+    2026-12-25 확인). cmd /c는 따옴표로 시작하는 명령의 첫 따옴표와 마지막 따옴표를 지우므로 @를 앞에 둡니다.
+    Gemini CLI는 Windows에서 PowerShell로 실행하며, 따옴표로 묶은 경로를 부르려면 &가 필요합니다
+    (gemini-cli의 packages/core/src/utils/shell-utils.ts, 2026-12-25 확인).
+    """
+    tail = ["hook", platform, event]
+    if python is None:
+        return shlex.join([*INTERPRETER, str(runner), *tail])
+    options = " ".join(INTERPRETER[1:])
+    if antigravity(platform):
+        return f'@"{python}" {options} "{runner}" {" ".join(tail)}'
+    quoted = [text.replace("'", "''") for text in (python, str(runner))]
+    return f"& '{quoted[0]}' {options} '{quoted[1]}' {' '.join(tail)}"
+
+
 def validate_source(path: Path):
     if sensitive(path):
         raise ValueError("민감 경로는 패키지 원본에 포함할 수 없습니다.")
-    if any(item.is_symlink() for item in [path, *path.parents]):
+    if through_link(path):
         raise ValueError("패키지 원본에 심볼릭 링크가 있습니다.")
 
 
@@ -90,37 +115,40 @@ def build(source: Path, target: Path, installed: Path, platform: str) -> dict:
     copy_source(source, "profile/skills", target / "skills")
     copy_file(source, Path("scripts/gtg_runner.py"), target / "run.py")
     # 설치물은 사용자 저장소의 변경 목록에 나타나지 않습니다. 훅 명령에 설치 위치가 들어가므로 공유 대상도 아닙니다.
-    (target / ".gitignore").write_text("*\n", encoding="utf-8")
+    (target / ".gitignore").write_text("*\n", encoding="utf-8", newline="\n")
     rules = read_source(source, "profile/rules/gtg.md")
     check_rule_size(rules)
     version = read_source(source, "VERSION").decode("utf-8").strip()
-    command = shlex.join([*INTERPRETER, str(installed / "run.py"), "hook", platform]) + " "
+    python = interpreter() if os.name == "nt" else None
+    command = {event: hook_command(platform, installed / "run.py", event, python) for event in EVENTS[platform]}
     if antigravity(platform):
         (target / "rules").mkdir()
         (target / "rules/AGENTS.md").write_bytes(rules)
         copy_source(source, "profile/subagents", target / "agents")
         (target / "plugin.json").write_text(json.dumps(
             {"$schema": "https://antigravity.google/schemas/v1/plugin.json", "name": NAME, "version": version,
-             "description": "자연어 요청을 등록된 완료 조건과 실제 실행 증거로 잇는 로컬 하네스입니다."}) + "\n")
-        hooks = {"gtg-context": {"PreInvocation": [{"type": "command", "command": command + "PreInvocation", "timeout": 5}]},
+             "description": "자연어 요청을 등록된 완료 조건과 실제 실행 증거로 잇는 로컬 하네스입니다."}) + "\n", encoding="utf-8", newline="\n")
+        hooks = {"gtg-context": {"PreInvocation": [{"type": "command", "command": command["PreInvocation"], "timeout": 5}]},
                  "gtg-tools": {"PostToolUse": [{"matcher": TOOL_MATCHER, "hooks": [
-                     {"type": "command", "command": command + "PostToolUse", "timeout": 5}]}]},
-                 "gtg-completion": {"Stop": [{"type": "command", "command": command + "Stop", "timeout": 5}]}}
+                     {"type": "command", "command": command["PostToolUse"], "timeout": 5}]}]},
+                 "gtg-completion": {"Stop": [{"type": "command", "command": command["Stop"], "timeout": 5}]}}
         hook_file = target / "hooks.json"
     else:
         (target / "GEMINI.md").write_bytes(rules)
-        (target / "gemini-extension.json").write_text(json.dumps({"name": NAME, "version": version, "contextFileName": "GEMINI.md"}) + "\n")
+        (target / "gemini-extension.json").write_text(json.dumps({"name": NAME, "version": version, "contextFileName": "GEMINI.md"}) + "\n", encoding="utf-8", newline="\n")
         hooks = {"hooks": {event: [{"hooks": [{"type": "command", "name": "gtg-" + event.lower(),
-                                               "command": command + event, "timeout": 5000}]}]
+                                               "command": command[event], "timeout": 5000}]}]
                            for event in ("BeforeAgent", "AfterAgent")}}
         hook_file = target / "hooks/hooks.json"
         hook_file.parent.mkdir()
-    hook_file.write_text(json.dumps(hooks, indent=2) + "\n")
+    hook_file.write_text(json.dumps(hooks, indent=2) + "\n", encoding="utf-8", newline="\n")
     files = {path.relative_to(target).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
              for path in sorted(target.rglob("*")) if path.is_file()}
     manifest = {"schema_version": 1, "name": NAME, "platform": platform,
                 "version": version, "installed_path": str(installed), "files": files}
-    (target / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
+    if python:
+        manifest["interpreter"] = python
+    (target / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     return manifest
 
 
@@ -161,7 +189,17 @@ def extension_entries(hooks: dict) -> list:
     return entries
 
 
-def validated_hooks(hooks: dict, platform: str, installed: Path) -> list:
+def recorded_interpreter(manifest: dict) -> str | None:
+    """Windows 패키지가 훅에 쓰는 Python입니다. 지워졌으면 훅이 말없이 멈추므로 여기서 알립니다."""
+    python = manifest.get("interpreter")
+    if os.name != "nt" and python is None:
+        return None
+    if not isinstance(python, str) or not Path(python).is_absolute() or '"' in python or not Path(python).is_file():
+        raise ValueError("훅이 쓰는 Python을 찾지 못했습니다. 지금 쓰는 Python으로 다시 설치하세요.")
+    return python
+
+
+def validated_hooks(hooks: dict, platform: str, installed: Path, python: str | None = None) -> list:
     """GTG가 생성하는 필수 훅의 구조와 실행 인자를 검사합니다."""
     required = {name: set(events) for name, events in EVENTS.items()}
     if platform not in required or not isinstance(hooks, dict):
@@ -175,10 +213,15 @@ def validated_hooks(hooks: dict, platform: str, installed: Path) -> list:
                 or set(handler) - {"type", "name", "command", "timeout"}
                 or not isinstance(handler.get("command"), str)):
             raise ValueError("필수 훅 명령 형식이 올바르지 않습니다.")
-        argv = shlex.split(handler["command"])
         tail = [str(installed / "run.py"), "hook", platform, event]
-        # 이전 버전이 설치한 패키지는 옵션 없는 python3를 씁니다. 갱신과 복구 검사에서 그대로 받습니다.
-        if argv not in ([*INTERPRETER, *tail], ["python3", *tail]):
+        if python:
+            argv = [python, *INTERPRETER[1:], *tail]
+            valid = handler["command"] == hook_command(platform, installed / "run.py", event, python)
+        else:
+            argv = shlex.split(handler["command"])
+            # 이전 버전이 설치한 패키지는 옵션 없는 python3를 씁니다. 갱신과 복구 검사에서 그대로 받습니다.
+            valid = argv in ([*INTERPRETER, *tail], ["python3", *tail])
+        if not valid:
             raise ValueError("훅 실행 경로·호스트·이벤트가 패키지 계약과 다릅니다.")
         timeout = handler.get("timeout")
         if type(timeout) not in {int, float} or not math.isfinite(timeout) or timeout <= 0:
@@ -215,7 +258,7 @@ def check_contents(target: Path, manifest: dict) -> dict:
     if set(actual) != set(expected):
         raise ValueError("패키지 파일 목록이 manifest와 다릅니다.")
     for name, path in actual.items():
-        if path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != expected[name]:
+        if is_link(path) or hashlib.sha256(path.read_bytes()).hexdigest() != expected[name]:
             raise ValueError(f"패키지 원문이 변경되었습니다: {name}")
         if path.suffix == ".py":
             ast.parse(path.read_text(encoding="utf-8"))
@@ -242,7 +285,7 @@ def run_hook(target: Path, platform: str, event: str, argv: list, timeout: float
         # 같은 안내는 대화에 한 번만 넣으므로, 확인할 때마다 빈 기록에서 시작합니다.
         with tempfile.TemporaryDirectory() as cache:
             process = subprocess.run(argv, input=json.dumps(hook_payload(platform, event, target)), text=True,
-                                     capture_output=True, timeout=timeout,
+                                     encoding="utf-8", capture_output=True, timeout=timeout,
                                      env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": cache})
     except subprocess.TimeoutExpired as error:
         raise ValueError("패키지 훅이 시간 제한 안에 끝나지 않았습니다.") from error
@@ -263,15 +306,15 @@ def run_hook(target: Path, platform: str, event: str, argv: list, timeout: float
 
 
 def verify(target: Path, execute_hooks: bool = True, *, installed: Path | None = None) -> dict:
-    manifest = json.loads((target / MANIFEST).read_text())
+    manifest = json.loads((target / MANIFEST).read_text(encoding="utf-8"))
     declared = Path(manifest["installed_path"])
     if not declared.is_absolute() or declared != (installed or target).absolute():
         raise ValueError("설치 위치가 바뀌었습니다. 현재 경로에 다시 설치하세요.")
     actual = check_contents(target, manifest)
     platform = manifest["platform"]
     check_rule_size((target / ("rules/AGENTS.md" if antigravity(platform) else "GEMINI.md")).read_bytes())
-    hooks = json.loads((target / ("hooks.json" if antigravity(platform) else "hooks/hooks.json")).read_text())
-    entries = validated_hooks(hooks, platform, declared)
+    hooks = json.loads((target / ("hooks.json" if antigravity(platform) else "hooks/hooks.json")).read_text(encoding="utf-8"))
+    entries = validated_hooks(hooks, platform, declared, recorded_interpreter(manifest))
     if not execute_hooks:
         return {"ok": True, "files": len(actual), "hooks_executed": 0}
     for event, argv, timeout in entries:

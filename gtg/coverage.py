@@ -151,7 +151,8 @@ class Session:
         existing = os.environ.get("PYTHONPATH")
         path = str(bootstrap)
         # 사용자의 기존 설정을 지우지 않고 앞에 덧붙입니다.
-        node = "--require " + str(bootstrap / "gtg-node-coverage.js")
+        # 따옴표 안의 역슬래시는 이스케이프로 읽히므로 Windows에서도 /로 적습니다.
+        node = f'--require "{(bootstrap / "gtg-node-coverage.js").as_posix()}"'
         node_existing = os.environ.get("NODE_OPTIONS")
         return {**os.environ, DIRECTORY: str(self.directory / "records"),
                 "PYTHONPATH": path + os.pathsep + existing if existing else path,
@@ -162,7 +163,7 @@ class Session:
     def files(self) -> set[Path]:
         if self._files is None:
             # urllib.request는 http 계층까지 불러옵니다. 상태만 읽는 훅에는 필요 없습니다.
-            from urllib.parse import unquote, urlparse
+            from urllib.parse import urlparse
             from urllib.request import url2pathname
 
             found = set()
@@ -176,7 +177,7 @@ class Session:
                     if not isinstance(name, str):
                         continue
                     if name.startswith("file://"):
-                        name = url2pathname(unquote(urlparse(name).path))
+                        name = url2pathname(urlparse(name).path)
                     if os.path.isabs(name):
                         try:
                             found.add(Path(name).resolve())

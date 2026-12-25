@@ -52,7 +52,7 @@ class ContextMessageTests(unittest.TestCase):
         self.assertEqual(data["workspaces"][item["workspace"]], str(self.root))
         self.assertEqual(item["task_id"], task)
         self.assertEqual(item["unverified"], {"check-0": "pending"})
-        self.assertEqual(result["injectSteps"][0]["systemMessage"]["systemMessage"].count(str(self.root)), 1)
+        self.assertEqual(result["injectSteps"][0]["systemMessage"]["systemMessage"].count(json.dumps(str(self.root), ensure_ascii=False)), 1)
 
     def test_passed_check_reports_what_it_never_executed(self):
         (self.root / "covered.py").write_text("VALUE = 1\n")

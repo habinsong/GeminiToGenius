@@ -7,11 +7,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from gtg.certificate import build
 from gtg.coverage import collector, executed_watch
 from gtg.runner import execute, status
 from gtg.store import Store
+from host import SUCCEED
 
 
 class CollectorTests(unittest.TestCase):
@@ -55,14 +57,14 @@ class CollectorTests(unittest.TestCase):
         (other / "sitecustomize.py").write_text(f"open({str(marker)!r}, 'w').write('ran')\n")
         with collector() as session:
             environment = session.environment()
-            environment["PYTHONPATH"] = environment["PYTHONPATH"] + ":" + str(other)
+            environment["PYTHONPATH"] = environment["PYTHONPATH"] + os.pathsep + str(other)
             subprocess.run([sys.executable, "-c", "pass"], cwd=self.root, env=environment, check=True)
             session.files()
         self.assertEqual(marker.read_text(), "ran", "기존 sitecustomize를 가리면 안 됩니다.")
 
     def test_no_python_execution_reports_nothing_observed(self):
         with collector() as session:
-            subprocess.run(["/bin/echo", "hi"], cwd=self.root, env=session.environment(),
+            subprocess.run(SUCCEED, cwd=self.root, env=session.environment(),
                            capture_output=True, check=True)
             self.assertEqual(session.files(), set())
             self.assertFalse(session.observed())
@@ -166,7 +168,7 @@ class RunnerCoverageTests(unittest.TestCase):
         self.assertEqual(result["unexecuted_watch"], ["untouched.py"])
 
     def test_non_python_command_does_not_claim_anything_unexecuted(self):
-        task = self.store.create(self.workspace, spec(["/bin/sh", "-c", "exit 0"]))
+        task = self.store.create(self.workspace, spec(SUCCEED))
         result = execute(self.store, task, "only")
         self.assertEqual(result["status"], "passed")
         self.assertFalse(result["coverage_observed"])
@@ -183,7 +185,7 @@ class RunnerCoverageTests(unittest.TestCase):
         self.assertEqual(document["unverified_scope"], ["untouched.py"])
 
     def test_unobservable_check_marks_the_scope_as_incomplete(self):
-        task = self.store.create(self.workspace, spec(["/bin/sh", "-c", "exit 0"]))
+        task = self.store.create(self.workspace, spec(SUCCEED))
         execute(self.store, task, "only")
         document = build(self.store, task)
         self.assertTrue(document["verified"])
@@ -224,7 +226,7 @@ class RunnerCoverageTests(unittest.TestCase):
     def test_incomplete_coverage_is_inconclusive_not_pass(self):
         from gtg.certificate import replay
 
-        task = self.store.create(self.workspace, spec(["/bin/sh", "-c", "exit 0"]))
+        task = self.store.create(self.workspace, spec(SUCCEED))
         execute(self.store, task, "only")
         document = build(self.store, task)
         report = replay(document, self.workspace)
@@ -292,6 +294,17 @@ class JavaScriptCoverageTests(unittest.TestCase):
         self.assertTrue(result["coverage_observed"])
         self.assertEqual(result["executed_watch"], ["check.js", "used.js"])
         self.assertEqual(result["unexecuted_watch"], ["unused.js"])
+
+    def test_spaces_in_the_temporary_folder_and_percent_in_names_are_handled(self):
+        (self.workspace / "used.js").rename(self.workspace / "used%20one.js")
+        (self.workspace / "check.js").write_text("require('./used%20one.js');\n")
+        folder = self.workspace / "임시 폴더"
+        folder.mkdir()
+        task = self.store.create(self.workspace, self.js_spec(["used%20one.js", "unused.js", "check.js"]))
+        with patch.object(tempfile, "tempdir", str(folder)):
+            result = execute(self.store, task, "node")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["executed_watch"], ["check.js", "used%20one.js"])
 
     def test_esm_modules_are_recorded(self):
         (self.workspace / "lib.mjs").write_text("export const value = 3;\n")

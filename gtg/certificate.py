@@ -15,7 +15,8 @@ import subprocess
 import tempfile
 import time
 
-from .runner import group_alive, status, terminate
+from .processes import group_alive, start, terminate
+from .runner import status
 from .spec import relative, sensitive
 from .store import Store
 from .code_contract import dependencies
@@ -123,10 +124,8 @@ def reproduce(check: dict, workspace: Path, output) -> dict:
     process = None
     try:
         before = fingerprint(workspace, list(check["watch"]))
-        process = subprocess.Popen(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL,
-                                   stdout=output, stderr=output,
-                                   start_new_session=os.name == "posix",
-                                   env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        process = start(check["argv"], cwd=workspace, stdin=subprocess.DEVNULL, stdout=output, stderr=output,
+                        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
         process.wait(timeout=check.get("timeout_seconds", 120))
         if process.returncode == 0 and group_alive(process):
             outcome["reason"] = "background_processes"

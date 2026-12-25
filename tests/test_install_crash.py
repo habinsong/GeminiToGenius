@@ -11,11 +11,12 @@ import unittest
 from gtg.install import destination, install
 from gtg.install_journal import MoveJournal, durable_json
 from gtg import legacy
+from host import CRASHED
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CRASH = r'''
-import os, signal, sys
+import os, sys
 from pathlib import Path
 from gtg.install import install
 mode, root, source = sys.argv[1:]
@@ -23,7 +24,7 @@ rename = Path.rename
 def interrupted(self, target):
     result = rename(self, target)
     if (mode == "backup" and self.name == "geminitogenius") or (mode == "activate" and self.name.startswith("stage-")):
-        os.kill(os.getpid(), signal.SIGKILL)
+        os.kill(os.getpid(), 9)
     return result
 Path.rename = interrupted
 install(Path(source), Path(root), "antigravity", "workspace")
@@ -40,7 +41,7 @@ class InstallCrashTests(unittest.TestCase):
                 before = target.stat().st_ino
                 crashed = subprocess.run([sys.executable, "-c", CRASH, point, str(root), str(ROOT)], cwd=ROOT,
                                          capture_output=True, text=True)
-                self.assertEqual(crashed.returncode, -9, crashed.stdout + crashed.stderr)
+                self.assertEqual(crashed.returncode, CRASHED, crashed.stdout + crashed.stderr)
                 checked = subprocess.run([sys.executable, "-m", "gtg.install", "doctor", "--workspace", str(root)],
                                          cwd=ROOT, capture_output=True, text=True)
                 self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
@@ -54,16 +55,16 @@ class InstallCrashTests(unittest.TestCase):
             target = destination(root, "antigravity", "workspace")
             before = target.stat().st_ino
             script = r'''
-import os, signal, sys
+import os, sys
 from pathlib import Path
 from gtg.install import install
 from gtg.install_journal import MoveJournal
-def crash(self): os.kill(os.getpid(), signal.SIGKILL)
+def crash(self): os.kill(os.getpid(), 9)
 MoveJournal.clear = crash
 install(Path(sys.argv[2]), Path(sys.argv[1]), "antigravity", "workspace")
 '''
             crashed = subprocess.run([sys.executable, "-c", script, str(root), str(ROOT)], cwd=ROOT, capture_output=True)
-            self.assertEqual(crashed.returncode, -9)
+            self.assertEqual(crashed.returncode, CRASHED)
             after = target.stat().st_ino
             self.assertNotEqual(after, before)
             working = root / ".gtg/installer"
@@ -78,19 +79,19 @@ install(Path(sys.argv[2]), Path(sys.argv[1]), "antigravity", "workspace")
             for name, value in legacy.LINKS.items():
                 (root / ".gemini" / name).symlink_to(value)
             script = r'''
-import os, signal, sys
+import os, sys
 from pathlib import Path
 from gtg.install import install
 rename = Path.rename
 def crash(self, target):
     result = rename(self, target)
-    if self.name == "hooks.json": os.kill(os.getpid(), signal.SIGKILL)
+    if self.name == "hooks.json": os.kill(os.getpid(), 9)
     return result
 Path.rename = crash
 install(Path(sys.argv[2]), Path(sys.argv[1]), "antigravity", "global")
 '''
             crashed = subprocess.run([sys.executable, "-c", script, str(root), str(ROOT)], cwd=ROOT, capture_output=True)
-            self.assertEqual(crashed.returncode, -9)
+            self.assertEqual(crashed.returncode, CRASHED)
             journal = MoveJournal(root, root / ".gemini/gtg-installer")
             self.assertTrue(journal.recover())
             for name, value in legacy.LINKS.items():
@@ -105,20 +106,20 @@ install(Path(sys.argv[2]), Path(sys.argv[1]), "antigravity", "global")
             before = target.stat().st_ino
             subprocess.run([sys.executable, "-c", CRASH, "activate", str(root), str(ROOT)], cwd=ROOT, capture_output=True)
             script = r'''
-import os, signal, sys
+import os, sys
 from pathlib import Path
 from gtg.install_journal import MoveJournal
 rename = Path.rename
 def crash(self, target):
     result = rename(self, target)
-    if Path(target).name.startswith("stage-"): os.kill(os.getpid(), signal.SIGKILL)
+    if Path(target).name.startswith("stage-"): os.kill(os.getpid(), 9)
     return result
 Path.rename = crash
 root = Path(sys.argv[1])
 MoveJournal(root, root / ".gtg/installer").recover()
 '''
             crashed = subprocess.run([sys.executable, "-c", script, str(root)], cwd=ROOT, capture_output=True)
-            self.assertEqual(crashed.returncode, -9)
+            self.assertEqual(crashed.returncode, CRASHED)
             journal = MoveJournal(root, root / ".gtg/installer")
             self.assertTrue(journal.recover())
             self.assertEqual(target.stat().st_ino, before)

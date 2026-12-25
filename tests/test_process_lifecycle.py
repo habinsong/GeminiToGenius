@@ -11,14 +11,15 @@ import time
 import unittest
 from unittest.mock import patch
 
+from gtg.processes import pid_alive
 from gtg.runner import execute, status
 from gtg.store import Store
+from host import WINDOWS, kill
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(os.name == "posix", "POSIX 프로세스 그룹 시험입니다.")
 class ProcessLifecycleTests(unittest.TestCase):
     def setUp(self):
         # 백그라운드 셸이나 nohup 아래에서는 SIGINT 무시가 상속되어 자식도 신호를 받지 않습니다. 기본값으로 맞춥니다.
@@ -44,6 +45,9 @@ class ProcessLifecycleTests(unittest.TestCase):
         """
         if not pid:
             return
+        if WINDOWS:
+            kill(pid)
+            return
         try:
             if os.getpgid(pid) != pid:
                 return
@@ -55,7 +59,8 @@ class ProcessLifecycleTests(unittest.TestCase):
         task = self.task("from pathlib import Path; import os,time; Path('ready.tmp').write_text(str(os.getpid())); Path('ready.tmp').replace('ready'); time.sleep(8)")
         with tempfile.TemporaryFile() as output:
             process = subprocess.Popen([sys.executable, "-m", "gtg", "--state", str(self.state), "verify", task],
-                                       cwd=ROOT, stdout=output, stderr=output, start_new_session=True)
+                                       cwd=ROOT, stdout=output, stderr=output, start_new_session=True,
+                                       creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
             child = None
             try:
                 deadline = time.monotonic() + 4
@@ -63,21 +68,26 @@ class ProcessLifecycleTests(unittest.TestCase):
                     time.sleep(0.01)
                 self.assertTrue((self.root / "ready").is_file())
                 child = int((self.root / "ready").read_text())
-                process.send_signal(signum)
+                process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signum)
                 process.wait(timeout=4)
                 self.assertEqual(process.returncode, 128 + signum)
                 self.assertEqual(status(self.store, task)["checks"][0]["status"], "interrupted")
-                with self.assertRaises(ProcessLookupError):
-                    os.kill(child, 0)
+                self.assertFalse(pid_alive(child))
             finally:
                 self.cleanup_group(child)
                 if process.poll() is None:
                     process.kill()
                 process.wait()
 
+    @unittest.skipUnless(WINDOWS, "Windows가 다른 프로세스에 보낼 수 있는 중단 신호입니다.")
+    def test_ctrl_break_cancels_child_and_records_interruption(self):
+        self.assert_interruption(signal.SIGBREAK)
+
+    @unittest.skipIf(WINDOWS, "Windows의 SIGTERM은 신호가 아니라 즉시 종료입니다.")
     def test_sigterm_cancels_child_and_records_interruption(self):
         self.assert_interruption(signal.SIGTERM)
 
+    @unittest.skipIf(WINDOWS, "Ctrl+C는 새 프로세스 그룹에 전달되지 않아 Ctrl+Break로 시험합니다.")
     def test_sigint_cancels_child_and_records_interruption(self):
         self.assert_interruption(signal.SIGINT)
 
@@ -102,8 +112,7 @@ class ProcessLifecycleTests(unittest.TestCase):
                 result = execute(self.store, task, "process")
             self.assertEqual(result["status"], "error")
             self.assertEqual(len(captured), 1)
-            with self.assertRaises(ProcessLookupError):
-                os.kill(captured[0], 0)
+            self.assertFalse(pid_alive(captured[0]))
         finally:
             for pid in captured:
                 self.cleanup_group(pid)

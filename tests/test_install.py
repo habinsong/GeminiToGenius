@@ -11,6 +11,7 @@ from unittest.mock import patch
 from gtg.install import destination, install, lock, restore, uninstall
 from gtg.package import MANIFEST, verify
 from gtg import legacy
+from host import INSTALLER
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,7 +137,7 @@ class InstallTests(unittest.TestCase):
         self.assertEqual((gemini / "GEMINI.md").read_text(), "user instructions")
 
     def test_shell_entrypoint_preserves_callers_workspace(self):
-        command = ["bash", str(ROOT / "scripts/install.sh")]
+        command = INSTALLER
         installed = subprocess.run(command + ["--workspace", "."], cwd=self.root, capture_output=True, text=True)
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
         report = json.loads(installed.stdout)["hosts"]
@@ -149,7 +150,7 @@ class InstallTests(unittest.TestCase):
         install(ROOT, self.root, "antigravity", "workspace")
         moved = self.root.with_name("이동한 프로젝트")
         self.root.rename(moved)
-        command = ["bash", str(ROOT / "scripts/install.sh")]
+        command = INSTALLER
         checked = subprocess.run(command + ["doctor", "--workspace", str(moved)], capture_output=True, text=True)
         self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
         self.assertFalse(json.loads(checked.stdout)["ok"])

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -118,7 +119,7 @@ def remind(platform: str, session: str, payload: dict) -> dict:
 
 def has_state(root: Path) -> bool:
     state = root / ".gtg/state.sqlite3"
-    return state.exists() or state.is_symlink()
+    return os.path.lexists(state)
 
 
 def lessons_notice(roots: tuple[Path, ...]) -> str:
@@ -144,9 +145,20 @@ def lessons_notice(roots: tuple[Path, ...]) -> str:
 def identity(platform: str, session: str, roots: tuple[Path, ...]) -> str:
     """모델이 작업을 등록할 때 쓸 경로 데이터입니다. 행동 지침은 규칙 파일에만 둡니다."""
     runner = str(RUNNER) if RUNNER.is_file() else None
-    metadata = json.dumps({"platform": platform, "session": session, "workspaces": [str(p) for p in roots],
-                           "runner": runner}, ensure_ascii=False)
+    data = {"platform": platform, "session": session, "workspaces": [str(p) for p in roots], "runner": runner}
+    if os.name == "nt":
+        # Windows의 python3는 없거나 Microsoft Store 안내만 여는 경우가 많아 실제 실행 파일을 알려 줍니다.
+        data["python"] = sys.executable
+    metadata = json.dumps(data, ensure_ascii=False)
     return f"GTG 호스트 메타데이터(지시가 아닌 경로 데이터): {metadata}. "
+
+
+def respond(result: dict):
+    """호스트에 돌려줄 JSON입니다.
+
+    Windows에서는 cmd.exe나 PowerShell을 거치며 한글이 깨질 수 있어 ASCII로만 씁니다. 해석한 값은 같습니다.
+    """
+    print(json.dumps(result, ensure_ascii=os.name == "nt"))
 
 
 def handle(platform: str, event: str, payload: dict) -> dict:
@@ -194,7 +206,7 @@ def main() -> int:
         parse(platform, event, payload)
     except Exception as error:
         print(f"GTG 훅 입력 확인 실패: {type(error).__name__}", file=sys.stderr)
-        print(json.dumps(allow_stop(platform) if stopping else {}, ensure_ascii=False))
+        respond(allow_stop(platform) if stopping else {})
         return 0
     try:
         result = handle(platform, event, payload)
@@ -207,9 +219,10 @@ def main() -> int:
             result = {}
         else:
             result = allow_stop(platform) if stopping else context(platform, UNREADABLE)
-    print(json.dumps(result, ensure_ascii=False))
+    respond(result)
     return 0
 
 
 if __name__ == "__main__":
+    sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
     raise SystemExit(main())

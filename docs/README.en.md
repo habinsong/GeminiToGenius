@@ -8,7 +8,7 @@
 
 <p><a href="README.md">Documentation</a> · <a href="verification/README.md">Verification & Limits</a> · <a href="../CHANGELOG.md">Changelog</a></p>
 
-<p>GTG 3.3.4 supports Antigravity Desktop and IDE, Antigravity CLI and Gemini CLI. When a task takes more than one turn, the model writes down how it will check the result before it starts, runs those checks as real commands, and reports success only after they pass. The finished task comes with a certificate that lists the commands, their exit codes and fingerprints of the files they checked, so anyone with the workspace can replay it without a separate database.</p>
+<p>GTG 3.3.5 supports Antigravity Desktop and IDE, Antigravity CLI and Gemini CLI on macOS, Linux and Windows. When a task takes more than one turn, the model writes down how it will check the result before it starts, runs those checks as real commands, and reports success only after they pass. The finished task comes with a certificate that lists the commands, their exit codes and fingerprints of the files they checked, so anyone with the workspace can replay it without a separate database.</p>
 
 <p>You do not need slash commands or spec files. Ask the way you normally would.</p>
 
@@ -40,11 +40,18 @@ The maintainer advises against Gemini 3.8 Flash and Gemini 4 Hydrogen, especiall
 
 ## Installation
 
-Requires macOS or Linux, Python 3.10 or later and Git. There are no third-party Python dependencies.
+Requires macOS, Linux or Windows, Python 3.10 or later and Git. There are no third-party Python dependencies.
 
 ```bash
 git clone https://github.com/habinsong/GeminiToGenius.git
 bash GeminiToGenius/scripts/install.sh
+```
+
+On Windows, run the installer from PowerShell or Command Prompt.
+
+```powershell
+git clone https://github.com/habinsong/GeminiToGenius.git
+py -3 GeminiToGenius\scripts\install.py
 ```
 
 The installer looks for host configuration files in your home directory and installs into each host it finds. Restart the host afterwards.

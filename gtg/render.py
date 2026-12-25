@@ -11,6 +11,12 @@ import json
 import sys
 
 
+def utf8_output():
+    """Windows의 파이프는 지역 코드 페이지와 CRLF를 써서 한글 결과가 깨지거나 쓰기가 실패합니다."""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace", newline="\n")
+
+
 def compact(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 

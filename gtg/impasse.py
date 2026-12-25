@@ -18,13 +18,16 @@ from .digests import sha256
 # 흔해 한 번 더 기다리고, 관리자 암호는 모델이 풀 수 없으므로 바로 알립니다.
 KINDS = (
     ("관리자 암호 요구", 1, re.compile(r"sudo: (?:a password is required|a terminal is required|no tty present)", re.I)),
+    ("관리자 권한 요구", 1, re.compile(r"requires elevation|WinError 740|관리자 권한이 필요|권한 상승이 필요", re.I)),
     ("읽기 전용 파일 시스템", 2, re.compile(r"read-only file system|\bEROFS\b", re.I)),
-    ("저장 공간 부족", 2, re.compile(r"no space left on device|disk quota exceeded|\bENOSPC\b", re.I)),
-    ("권한 거부", 3, re.compile(r"permission denied|operation not permitted|access is denied|\bEACCES\b|\bEPERM\b", re.I)),
+    ("저장 공간 부족", 2, re.compile(r"no space left on device|disk quota exceeded|\bENOSPC\b"
+                                r"|not enough space on the disk|WinError 112|디스크 공간이 부족", re.I)),
+    ("권한 거부", 3, re.compile(r"permission denied|operation not permitted|access is denied|\bEACCES\b|\bEPERM\b"
+                             r"|access to the path .{1,400}? is denied|WinError 5\b|액세스가 거부되었습니다", re.I)),
 )
 TRANSIENT = re.compile(r"connection (?:refused|reset|timed out)|timed? ?out|temporary failure|rate.?limit|too many requests"
                        r"|network is unreachable|could not resolve|\b(?:429|502|503|504)\b", re.I)
-PATH = re.compile(r"(?:~|\.{1,2})?/[^\s'\"’‘“”`:,;()]+")
+PATH = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/][^\s'\"’‘“”`:,;()]+|(?:~|\.{1,2})?/[^\s'\"’‘“”`:,;()]+")
 SAME_FAILURES = 3
 # 출력에서 살필 앞뒤 글자 수와 턴마다 기억할 항목 수입니다. 거부가 수천 줄 나오는 find /도 짧게 끝냅니다.
 WINDOW, MAX_KEYS = 64 * 1024, 24

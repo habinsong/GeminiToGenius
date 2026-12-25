@@ -9,6 +9,7 @@ import unittest
 from gtg.watch import MAX_WATCH_BYTES, MAX_WATCH_FILES, fingerprint, scope_size
 from gtg.runner import status
 from gtg.store import Store
+from host import empty_files
 
 
 def spec(watch):
@@ -42,7 +43,7 @@ class ScopeSizeTests(unittest.TestCase):
         self.assertEqual(files, 1)
 
     def test_too_many_files_are_refused_with_a_clear_reason(self):
-        self.spread(MAX_WATCH_FILES + 50)
+        empty_files(self.root / "deps", MAX_WATCH_FILES + 50, ".js")
         with self.assertRaisesRegex(ValueError, "검증 대상"):
             scope_size(self.root, ["deps"])
 
@@ -76,10 +77,7 @@ class RegistrationBoundTests(unittest.TestCase):
         self.addCleanup(self.store.close)
 
     def test_oversized_scope_is_rejected_at_registration(self):
-        folder = self.root / "vendor"
-        folder.mkdir()
-        for index in range(MAX_WATCH_FILES + 20):
-            (folder / f"m{index:05d}.js").write_text("x")
+        empty_files(self.root / "vendor", MAX_WATCH_FILES + 20, ".js")
         with self.assertRaisesRegex(ValueError, "검증 대상"):
             self.store.create(self.root, spec(["vendor"]))
 
@@ -92,10 +90,7 @@ class RegistrationBoundTests(unittest.TestCase):
         self.store.finish(run, {"status": "passed", "returncode": 0,
                                 "before": "x" * 64, "after": fingerprint(self.root, ["src.py", "vendor"])})
         self.assertEqual(status(self.store, task)["checks"][0]["status"], "passed")
-        folder = self.root / "vendor"
-        folder.mkdir(exist_ok=True)
-        for index in range(MAX_WATCH_FILES + 20):
-            (folder / f"m{index:05d}.js").write_text("x")
+        empty_files(self.root / "vendor", MAX_WATCH_FILES + 20, ".js")
         report = status(self.store, task)
         self.assertEqual(report["checks"][0]["status"], "stale")
         self.assertFalse(report["verified"], "범위가 커져도 훅은 살아 있고 완료로 보고하지 않습니다.")
@@ -121,10 +116,7 @@ class TaskWideBudgetTests(unittest.TestCase):
         self.addCleanup(self.store.close)
 
     def folder(self, name, count):
-        target = self.root / name
-        target.mkdir(exist_ok=True)
-        for index in range(count):
-            (target / f"f{index:05d}.py").write_text("X = 1\n")
+        empty_files(self.root / name, count, ".py")
         return name
 
     def task(self, *scopes):
@@ -162,6 +154,7 @@ class TaskWideBudgetTests(unittest.TestCase):
         from gtg.watch import task_scope
 
         src, tests = self.folder("src", 40), self.folder("tests", 25)
+        (self.root / "src/f00000.py").write_text("X = 1")
         files, size = task_scope(self.root, self.task([src], [src, tests])["checks"])
         self.assertEqual(files, 40 + 65, "서로 다른 범위는 각각 해싱되므로 각각 셉니다.")
-        self.assertGreater(size, 0)
+        self.assertEqual(size, 2 * len("X = 1"))

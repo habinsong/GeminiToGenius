@@ -2,7 +2,7 @@
 
 ## 명령 모음
 
-`S`는 `scripts/ai-smell`의 경로다. Windows는 `python3` 대신 `py -3`을 쓴다.
+`S`는 `scripts/ai-smell`의 경로다. Windows는 `python3` 대신 `py -3`을 쓰고, 교정문은 `>` 대신 `--out 파일`로 저장한다.
 
 | 목적 | 명령 | 출력 |
 |---|---|---|

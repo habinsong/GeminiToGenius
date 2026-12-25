@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 
+from .links import through_link
 from .spec import relative, sensitive
 
 
@@ -15,7 +16,7 @@ def run_unittest(workspace: Path, start_directory: str = ".", pattern: str = "te
     workspace = Path(workspace).resolve(strict=True)
     directory = workspace / relative(start_directory)
     if (sensitive(workspace) or not directory.is_dir()
-            or any(p.is_symlink() for p in [directory, *directory.parents])):
+            or through_link(directory)):
         raise ValueError("시험 탐색에는 링크 없는 작업공간 내부의 비민감 폴더가 필요합니다.")
     if (not isinstance(pattern, str) or not pattern or len(pattern) > 128
             or any(char in pattern for char in ("/", "\\", "\0"))):

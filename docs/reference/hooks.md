@@ -8,7 +8,7 @@ GTG 훅은 모델을 부르거나 시험을 실행하지 않고, 저장된 작�
 | `antigravity-cli` (`agy`) | `PreInvocation` | `PostToolUse` | `Stop` |
 | `gemini-cli` | `BeforeAgent` | 없음 | `AfterAgent` |
 
-`PostToolUse`는 `run_command`, `write_file`, `edit_file`만 받아 큰 명령 출력을 줄이고 알림에 쓸 상태를 기록합니다. 설치되는 명령은 `python3 -S -E -X utf8`로 실행해 site 처리와 환경 변수의 모듈 경로를 읽지 않습니다.
+`PostToolUse`는 `run_command`, `write_file`, `edit_file`만 받아 큰 명령 출력을 줄이고 알림에 쓸 상태를 기록합니다. 설치되는 명령은 `python3 -S -E -X utf8`로 실행해 site 처리와 환경 변수의 모듈 경로를 읽지 않습니다. Windows에서는 `python3` 대신 설치할 때 쓴 실행 파일의 절대 경로를 적으며, Antigravity는 `cmd.exe`로, Gemini CLI는 PowerShell로 훅을 실행하므로 각 셸에 맞게 따옴표를 붙입니다. 출력 JSON은 코드 페이지의 영향을 받지 않도록 ASCII로 내보냅니다.
 
 호스트마다 식별 필드 규격이 다릅니다. Antigravity 계열은 `conversationId`, `workspacePaths`를 쓰고 Gemini CLI는 `session_id`, `cwd`를 이용해 세션과 작업공간을 식별합니다. 이러한 차이는 [`gtg/platforms.py`](../../gtg/platforms.py)에서 통합 관리합니다.
 
