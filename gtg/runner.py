@@ -11,7 +11,7 @@ import sys
 import time
 
 from .coverage import collector, executed_watch
-from .spec import fingerprint
+from .watch import fingerprint
 from .output import bound, compact, open_log
 from .store import Store
 from .checkpoints import latest as latest_checkpoint
@@ -150,12 +150,13 @@ def show(check_id: str, result: dict, log: Path):
     print(f"전체 출력: {log}", file=sys.stderr, flush=True)
 
 
-def status(store: Store, task_id: str) -> dict:
+def status(store: Store, task_id: str, known: dict | None = None) -> dict:
+    """known을 주면 이 조회에서 읽은 파일 내용의 지문을 호출자가 이어 씁니다."""
     task = store.task(task_id)
     latest = store.latest(task_id)
     checks = []
     # 이 조회 안에서만 공유합니다. 다음 조회는 실제 내용을 다시 읽습니다.
-    fingerprints = {}
+    fingerprints, known = {}, {} if known is None else known
     for check in task["spec"]["checks"]:
         run = latest.get(check["id"])
         state = "pending"
@@ -165,7 +166,7 @@ def status(store: Store, task_id: str) -> dict:
                 watched = tuple(sorted(set(check["watch"])))
                 if watched not in fingerprints:
                     try:
-                        fingerprints[watched] = fingerprint(Path(task["workspace"]), list(watched))
+                        fingerprints[watched] = fingerprint(Path(task["workspace"]), list(watched), known)
                     except (OSError, ValueError):
                         fingerprints[watched] = None
                 if fingerprints[watched] is None or fingerprints[watched] != run["result"].get("after"):

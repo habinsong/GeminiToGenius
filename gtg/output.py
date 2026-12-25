@@ -14,6 +14,9 @@ import re
 # 모델에게 보여 주는 최대 문자 수입니다. 통과한 검사는 마지막 요약만 필요합니다.
 FAILURE_BUDGET = 8000
 SUCCESS_BUDGET = 1500
+# 검색 결과와 목록은 앞뒤 어느 쪽이 중요한지 알 수 없어 반씩 남깁니다. 한 줄짜리 JSON도 앞부분은 보이게 합니다.
+ENDS_BUDGET = 8000
+WIDE_LINE = 2000
 # 보관하는 로그 상한입니다. 넘으면 앞과 뒤를 남깁니다.
 KEEP_BYTES = 4 * 1024 * 1024
 KEEP_HEAD = 512 * 1024
@@ -56,15 +59,15 @@ def bound(path: Path) -> str:
     return data.decode("utf-8", errors="replace")
 
 
-def clean_lines(text: str) -> list[str]:
+def clean_lines(text: str, limit: int = LINE_LIMIT) -> list[str]:
     """터미널 제어 문자를 지우고 연속해서 반복되는 줄을 하나로 접습니다."""
     lines: list[str] = []
     repeats = 0
     for raw in ANSI.sub("", text).split("\n"):
         # 진행 표시줄은 같은 줄을 덮어쓰므로 마지막 상태만 남깁니다.
         line = raw.rstrip("\r").rsplit("\r", 1)[-1].rstrip()
-        if len(line) > LINE_LIMIT:
-            line = line[:LINE_LIMIT] + " …"
+        if len(line) > limit:
+            line = f"{line[:limit]} …(이 줄 {len(line) - limit}자 생략)"
         if lines and line == lines[-1]:
             repeats += 1
             continue
@@ -80,6 +83,7 @@ def clean_lines(text: str) -> list[str]:
 
 
 def tail(lines: list[str], budget: int) -> list[str]:
+    """끝에서부터 예산만큼 남깁니다."""
     kept, used = [], 0
     for line in reversed(lines):
         used += len(line) + 1
@@ -115,3 +119,14 @@ def compact(text: str, passed: bool) -> str:
     if matched:
         parts += ["[중간의 오류 신호 줄: 줄 번호는 전체 로그 기준]", *matched, "..."]
     return "\n".join(parts + last)
+
+
+def ends(text: str) -> str:
+    """예산 안이면 그대로, 넘으면 앞과 뒤를 반씩 남깁니다."""
+    lines = clean_lines(text, WIDE_LINE)
+    if sum(map(len, lines)) + len(lines) <= ENDS_BUDGET:
+        return "\n".join(lines)
+    head = tail(lines[::-1], ENDS_BUDGET // 2)[::-1]
+    last = tail(lines[len(head):], ENDS_BUDGET // 2)
+    omitted = len(lines) - len(head) - len(last)
+    return "\n".join([*head, f"... {omitted}줄 생략 (전체 {len(lines)}줄) ...", *last] if omitted else [*head, *last])

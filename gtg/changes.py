@@ -22,10 +22,10 @@ GIT_ENV = {"GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"}
 SKIP_DIRS = {"node_modules", ".venv", "venv", "site-packages", "build", "dist", ".tox", ".mypy_cache", ".pytest_cache"}
 
 
-def git(root: Path, *args: str) -> bytes:
+def git(root: Path, *args: str, stdin: bytes = b"") -> bytes:
     try:
         process = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", str(root), *args],
-                                 capture_output=True, timeout=60, env={**os.environ, **GIT_ENV})
+                                 input=stdin, capture_output=True, timeout=60, env={**os.environ, **GIT_ENV})
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ValueError("git을 실행하지 못했습니다.") from error
     if process.returncode:
@@ -62,14 +62,17 @@ def baseline(root: Path, base: str | None, in_git: bool) -> str | None:
         return EMPTY
 
 
-def changed(root: Path, base: str) -> list[str]:
-    """기준과 다른 추적 파일과 무시되지 않은 새 파일입니다. 삭제된 파일은 뺍니다."""
+def changed(root: Path, base: str) -> tuple[list[str], list[str]]:
+    """기준과 다른 추적 파일과 무시되지 않은 새 파일, 그리고 삭제된 파일입니다."""
     untracked = names(root, "ls-files", "-z", "--others", "--exclude-standard")
     if base == EMPTY:
-        return sorted(set(untracked) | set(names(root, "ls-files", "-z", "--cached")))
-    modified = names(root, "diff", "--name-only", "--relative", "--no-renames", "--no-ext-diff",
-                     "-z", "--diff-filter=AM", base, "--")
-    return sorted(set(modified) | set(untracked))
+        return sorted(set(untracked) | set(names(root, "ls-files", "-z", "--cached"))), []
+    fields = git(root, "diff", "--name-status", "--relative", "--no-renames", "--no-ext-diff",
+                 "-z", "--diff-filter=AMD", base, "--").split(b"\0")
+    present, deleted = set(untracked), set()
+    for status, name in zip(fields[::2], fields[1::2]):
+        (deleted if status == b"D" else present).add(os.fsdecode(name))
+    return sorted(present), sorted(deleted - present)
 
 
 def normalized(root: Path, value: str) -> str:
@@ -108,32 +111,44 @@ def within(candidates: list[str], wanted: list[str]) -> set[str]:
     return {c for c in candidates for w in wanted if not w or c == w or c.startswith(w + "/")}
 
 
-def select(root: Path, base: str | None, paths: list[str]) -> list[str]:
-    """검사할 파일 목록입니다. 경로를 주면 그 범위로 좁히고, 이름을 직접 준 파일은 바뀌지 않았어도 넣습니다."""
+def select(root: Path, base: str | None, paths: list[str]) -> tuple[list[str], list[str]]:
+    """검사할 파일과 삭제된 파일입니다. 경로를 주면 그 범위로 좁히고, 이름을 직접 준 파일은 바뀌지 않았어도 넣습니다."""
     wanted = [normalized(root, value) for value in paths]
     if base is None:
-        chosen = expand(root, wanted)
+        chosen, deleted = expand(root, wanted), set()
     else:
-        chosen = within(changed(root, base), wanted)
+        present, gone = changed(root, base)
+        chosen, deleted = within(present, wanted), within(gone, wanted)
         chosen.update(w for w in wanted if w and (root / w).is_file())
     if len(chosen) > MAX_SELECTED:
         raise ValueError(f"변경 파일이 {MAX_SELECTED}개를 넘습니다. 경로를 좁히세요.")
-    return sorted(n for n in chosen if not private(Path(n)))
+    return (sorted(n for n in chosen if not private(Path(n))), sorted(n for n in deleted if not private(Path(n))))
 
 
-def base_text(root: Path, base: str | None, name: str) -> str | None:
-    if base in (None, EMPTY):
-        return None
-    try:
-        data = git(root, "show", f"{base}:./{name}")
-    except ValueError:
-        return None
-    if len(data) > MAX_FILE_BYTES or b"\0" in data:
-        return None
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+def base_texts(root: Path, base: str | None, wanted: list[str]) -> dict[str, str]:
+    """기준 리비전의 본문을 git 프로세스 하나로 읽습니다. 없거나 크거나 텍스트가 아니면 뺍니다."""
+    listed = [name for name in wanted if "\n" not in name]
+    if base in (None, EMPTY) or not listed:
+        return {}
+    requests = b"".join(os.fsencode(f"{base}:./{name}\n") for name in listed)
+    sizes = git(root, "cat-file", "--batch-check=%(objecttype) %(objectsize)", stdin=requests).split(b"\n")
+    small = [name for name, line in zip(listed, sizes)
+             if line.startswith(b"blob ") and int(line.split()[1]) <= MAX_FILE_BYTES]
+    if not small:
+        return {}
+    data = git(root, "cat-file", "--batch=%(objectsize)", stdin=b"".join(os.fsencode(f"{base}:./{n}\n") for n in small))
+    texts, position = {}, 0
+    for name in small:
+        start = data.index(b"\n", position) + 1
+        end = start + int(data[position:start])
+        body, position = data[start:end], end + 1
+        if b"\0" in body:
+            continue
+        try:
+            texts[name] = body.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+    return texts
 
 
 def added_lines(before: str | None, after: str) -> set[int]:
@@ -157,9 +172,10 @@ def collect(root: Path, base: str | None, paths: list[str], suffixes: set[str] |
     in_git = inside_git(root)
     resolved = baseline(root, base, in_git)
     files, skipped = [], []
-    for name in select(root, resolved, paths):
-        if suffixes is not None and Path(name).suffix.casefold() not in suffixes:
-            continue
+    chosen, deleted = ([name for name in group if suffixes is None or Path(name).suffix.casefold() in suffixes]
+                       for group in select(root, resolved, paths))
+    before_texts = base_texts(root, resolved, chosen + deleted)
+    for name in chosen:
         try:
             text = read_text(root, Path(name), MAX_FILE_BYTES)
         except FileNotFoundError:
@@ -180,9 +196,10 @@ def collect(root: Path, base: str | None, paths: list[str], suffixes: set[str] |
         if text is None:
             skipped.append({"path": name, "reason": "binary_or_large"})
             continue
-        before = base_text(root, resolved, name)
+        before = before_texts.get(name)
         files.append({"path": name, "before": before, "after": text, "added": added_lines(before, text)})
-    return {"root": root, "git": in_git, "base": resolved, "files": files, "skipped": skipped}
+    return {"root": root, "git": in_git, "base": resolved, "files": files, "skipped": skipped,
+            "deleted": [{"path": name, "before": before_texts.get(name)} for name in deleted]}
 
 
 def workspace_texts(root: Path, in_git: bool, suffix: str, *, max_files: int = 5000,

@@ -1,6 +1,7 @@
 """시험을 약화시키는 수정을 알아보고 다음 모델 호출에서 한 번 알리는지 확인합니다."""
 
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
@@ -40,7 +41,26 @@ class DetectionTests(unittest.TestCase):
         for path, before, after in cases:
             with self.subTest(path=path, after=after):
                 self.assertIsNone(weakened("edit_file", edit(path, before, after)))
-        self.assertIsNone(weakened("write_file", {"Path": "/w/test_math.py", "Content": "@unittest.skip\n"}))
+
+    def test_rewriting_a_whole_test_file_is_compared_with_the_last_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            target = root / "tests/test_a.py"
+            target.parent.mkdir()
+            target.write_text("def test_a():\n    assert f() == 1\n    assert f() == 2\n")
+            git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+            for arguments in (["init", "-q"], ["add", "."], ["commit", "-qm", "base"]):
+                subprocess.run([*git, *arguments], check=True, capture_output=True)
+            rewrite = {"Path": str(target), "Content": "def test_a():\n    assert f() == 1\n"}
+            self.assertIn("2개에서 1개", weakened("write_file", rewrite))
+            self.assertIsNone(weakened("write_file", {**rewrite, "Append": True}))
+            self.assertIsNone(weakened("write_file", {**rewrite, "Content": target.read_text() + "    assert 1\n"}))
+            self.assertIsNone(weakened("write_file", {**rewrite, "Path": str(root / "tests/test_new.py")}))
+
+    def test_rewriting_outside_a_repository_is_not_judged(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder).resolve() / "test_a.py"
+            self.assertIsNone(weakened("write_file", {"Path": str(target), "Content": "@unittest.skip\n"}))
 
 
 class ReminderFlowTests(unittest.TestCase):
@@ -65,7 +85,6 @@ class ReminderFlowTests(unittest.TestCase):
         first = self.call()
         self.assertIn("test_a.py의 단언이 1개에서 0개로", first)
         self.assertEqual(self.call(), "")
-
 
 
 if __name__ == "__main__":

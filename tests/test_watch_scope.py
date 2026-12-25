@@ -6,7 +6,7 @@ import tempfile
 import time
 import unittest
 
-from gtg.spec import MAX_WATCH_BYTES, MAX_WATCH_FILES, fingerprint, scope_size
+from gtg.watch import MAX_WATCH_BYTES, MAX_WATCH_FILES, fingerprint, scope_size
 from gtg.runner import status
 from gtg.store import Store
 
@@ -159,7 +159,7 @@ class TaskWideBudgetTests(unittest.TestCase):
         self.assertIn(str(MAX_WATCH_BYTES // (1024 * 1024)), message)
 
     def test_task_scope_reports_the_measured_total(self):
-        from gtg.spec import task_scope
+        from gtg.watch import task_scope
 
         src, tests = self.folder("src", 40), self.folder("tests", 25)
         files, size = task_scope(self.root, self.task([src], [src, tests])["checks"])

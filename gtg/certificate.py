@@ -116,7 +116,7 @@ def run(check: dict, workspace: Path) -> dict:
 
 
 def reproduce(check: dict, workspace: Path, output) -> dict:
-    from .spec import fingerprint
+    from .watch import fingerprint
 
     outcome = {"id": check["id"], "criterion": check["criterion"], "reconstructed": False, "reason": None,
                "returncode": None, "fingerprint": None}

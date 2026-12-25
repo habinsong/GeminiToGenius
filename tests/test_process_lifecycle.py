@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @unittest.skipUnless(os.name == "posix", "POSIX 프로세스 그룹 시험입니다.")
 class ProcessLifecycleTests(unittest.TestCase):
     def setUp(self):
+        # 백그라운드 셸이나 nohup 아래에서는 SIGINT 무시가 상속되어 자식도 신호를 받지 않습니다. 기본값으로 맞춥니다.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()

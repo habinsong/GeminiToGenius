@@ -72,6 +72,26 @@ class TurnContextTests(unittest.TestCase):
             self.assertNotIn("code_contract", text)
             self.assertLess(len(text), 400)
 
+    def test_subagents_get_lessons_but_not_registration_data(self):
+        """작업 등록과 재개는 부모가 맡으므로 하위 에이전트에는 경로와 재개 후보를 넣지 않습니다."""
+        from gtg.store import Store
+
+        store = Store(self.root / ".gtg/state.sqlite3")
+        store.create(self.root, {"schema_version": 1, "goal": "이전 작업", "max_resumes": 1, "checks": [
+            {"id": "ok", "criterion": "sdk.py가 있어야 합니다.", "argv": [sys.executable, "-c", "pass"], "watch": ["sdk.py"]}]})
+        store.close()
+        record(self.root, LESSON, ["sdk.py:1"])
+        top = message(handle("antigravity", "PreInvocation", {**self.agy, "rootConversationId": "turn"}))
+        self.assertIn("GTG 호스트 메타데이터", top)
+        self.assertIn("이전 작업", top)
+        child = {**self.agy, "conversationId": "child", "rootConversationId": "turn"}
+        text = message(handle("antigravity", "PreInvocation", child))
+        self.assertIn(LESSON, text)
+        self.assertNotIn("GTG 호스트 메타데이터", text)
+        self.assertNotIn("이전 작업", text)
+        stop = {**child, "fullyIdle": True, "terminationReason": "NO_TOOL_CALL"}
+        self.assertEqual(handle("antigravity", "Stop", stop), {"decision": "stop"})
+
     def test_calls_without_registered_work_skip_state_modules(self):
         """모델을 부를 때마다 실행되므로 상태가 없으면 SQLite와 검사 모듈을 불러오지 않습니다."""
         script = ("import json,sys\n"
@@ -80,7 +100,7 @@ class TurnContextTests(unittest.TestCase):
                   "for number in (0, 1):\n"
                   "    handle('antigravity', 'PreInvocation', {**payload, 'invocationNum': number})\n"
                   "handle('antigravity', 'Stop', {**payload, 'fullyIdle': True, 'terminationReason': 'model_stop'})\n"
-                  "print(sorted(m for m in ('sqlite3', 'gtg.runner', 'gtg.hook_state', 'urllib.request', 'argparse') if m in sys.modules))\n")
+                  "print(sorted(m for m in ('sqlite3', 'gtg.runner', 'gtg.hook_state', 'urllib.request', 'argparse', '_hashlib') if m in sys.modules))\n")
         process = subprocess.run([sys.executable, "-c", script, json.dumps(self.agy)], cwd=ROOT,
                                  capture_output=True, text=True, timeout=10)
         self.assertEqual((process.returncode, process.stdout.strip()), (0, "[]"), process.stderr)

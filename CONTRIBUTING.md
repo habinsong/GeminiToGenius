@@ -6,10 +6,12 @@
 
 ```bash
 bash -n scripts/install.sh
-PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+python3 scripts/run_tests.py
 python3 scripts/catalog.py
 python3 scripts/catalog.py --check
 ```
+
+`scripts/run_tests.py`는 GTG와 `vendor/`의 시험을 클래스별 프로세스로 나눠 동시에 돌리고, 찾은 시험과 실행한 시험의 수를 대조합니다. 모듈 이름을 인자로 주면 그 모듈만 실행합니다. 순차로 확인하려면 `python3 -m unittest discover -s tests`를 씁니다.
 
 설치기를 검증하실 때는 실제 사용자 홈 디렉터리 대신 `--home` 또는 `--workspace` 옵션으로 격리된 임시 경로를 지정하십시오. 예외 경로와 기존 설정 보존과 복구(`restore`) 동작을 함께 검증해야 합니다. 작업 후에는 진행 기록과 계획 문서, 코드 카탈로그를 갱신합니다.
 

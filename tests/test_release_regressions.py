@@ -14,7 +14,7 @@ from gtg.certificate import build as certificate, replay
 from gtg.install import destination, doctor, install
 from gtg.package import build
 from gtg.runner import execute
-from gtg.spec import fingerprint
+from gtg.watch import fingerprint
 from gtg.store import Store
 
 
@@ -85,7 +85,7 @@ class ScopeReleaseTests(unittest.TestCase):
             root = Path(directory).resolve()
             (root / "src").mkdir()
             (root / "src/code.py").write_text("VALUE = 1\n")
-            with patch("gtg.spec.MAX_WATCH_FILES", 1):
+            with patch("gtg.watch.MAX_WATCH_FILES", 1):
                 expected = fingerprint(root, ["src"])
                 self.assertEqual(fingerprint(root, ["src", "src/code.py"]), expected)
 

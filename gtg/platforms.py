@@ -51,6 +51,6 @@ def session_key(platform: str, value: object) -> str:
     """저장소에는 원래 식별자 대신 호스트와 묶은 해시를 남깁니다."""
     antigravity(platform)
     # 상태가 없는 호출에는 필요 없으므로 늦게 불러옵니다.
-    import hashlib
+    from .digests import sha256
 
-    return hashlib.sha256(f"{platform}:{session_id(value)}".encode()).hexdigest()
+    return sha256(f"{platform}:{session_id(value)}".encode()).hexdigest()

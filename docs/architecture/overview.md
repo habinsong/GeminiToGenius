@@ -14,7 +14,8 @@ gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
    │                                                 ▲
    └── 모델 호출마다 실행되는 가벼운 경로            │
 모델이 부르는 명령 ──▶ gtg/runner.py ──────┘
-   │                      ├─ gtg/spec.py       명세 검증, 파일 지문, 감시 범위 예산
+   │                      ├─ gtg/spec.py       명세와 검증 경로 확인
+   │                      ├─ gtg/watch.py      파일 지문, 감시 범위 예산
    │                      ├─ gtg/coverage.py   실제 실행 파일 관측
    │                      └─ gtg/certificate.py 증명서 생성과 재실행
    │
@@ -38,7 +39,8 @@ gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
 | 모듈 | 책임 |
 | --- | --- |
 | `gtg/platforms.py` | 호스트별 훅 이벤트와 설치 경로와 감지 표식의 단일 정의 |
-| `gtg/spec.py` | 작업 명세 검증, 검증 대상의 지문과 범위 예산 |
+| `gtg/spec.py` | 작업 명세의 형식과 검증 경로의 허용 범위 확인 |
+| `gtg/watch.py` | 검증 대상 파일의 지문 계산과 파일 수·크기 상한 |
 | `gtg/code_contract.py` | 코드 작업의 빌드 선행 조건과 PRD 요구의 검사 연결 |
 | `gtg/store.py` | 작업, 실행과 메모의 SQLite 상태와 실행 중 여부를 알리는 파일 잠금 |
 | `gtg/runner.py` | 검증 명령 실행과 현재 상태 조회 |
@@ -51,9 +53,12 @@ gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
 | `gtg/hooks.py` | 호스트 이벤트의 입력 확인과 상태가 필요 없는 호출의 빠른 응답 |
 | `gtg/hook_state.py` | 등록된 작업 상태에 따른 턴 시작 안내와 종료 재개 판정 |
 | `gtg/notices.py` | 대화에 이미 넣은 안내의 지문을 사용자 캐시에 남겨 같은 안내의 반복 주입을 막기 |
-| `gtg/reminders.py` | 코드를 고친 뒤 실행하지 않았거나 시험을 약화시켰을 때의 짧은 알림 |
-| `gtg/tamper.py` | 시험을 건너뛰게 하거나 단언을 지우는 편집의 판정. IO 없음 |
-| `gtg/tool_output.py` | 모델이 직접 돌린 빌드·시험의 큰 출력을 대화에 들어가기 전에 줄이기 |
+| `gtg/digests.py` | 훅이 매 호출 쓰는 SHA-256을 가벼운 내장 구현으로 제공 |
+| `gtg/reminders.py` | 도구 결과를 보고 다음 호출에 넣을 짧은 알림의 선택과 횟수 제한 |
+| `gtg/impasse.py` | 같은 거부나 같은 실패의 반복을 세어 막힘을 판정. IO 없음 |
+| `gtg/tamper.py` | 시험을 건너뛰게 하거나 단언을 지우는 편집의 판정 |
+| `gtg/shell_commands.py` | 이어 쓴 셸 명령의 출력 성격과 실행 여부 판정. IO 없음 |
+| `gtg/tool_output.py` | 큰 명령 출력을 대화에 들어가기 전에 줄이고 원문을 파일로 보관 |
 | `gtg/context_message.py` | 훅 안내의 표현. IO 없음 |
 | `gtg/lessons.py` | 검증에서 확인된 교훈의 근거 확인, 저장과 최근 목록 조회 |
 | `gtg/discovery.py` | 읽기 전용 작업 후보 조회 |
@@ -63,11 +68,13 @@ gtg/hooks.py ── 상태 파일이 있을 때만 ──▶ gtg/hook_state.py
 | `gtg/unittest_probe.py` | 별도 프로세스에서 unittest 실행과 시험별 성공 관측 |
 | `gtg/changes.py` | Git 기준 리비전과 작업 트리의 변경 파일과 추가된 줄 조회 |
 | `gtg/code_shape.py` | Python 소스 하나의 정의, 복잡도, 응집도와 빈 본문 측정. IO 없음 |
+| `gtg/drift.py` | 변경 범위 전체에서 약해지거나 사라진 시험과 글자만 비교하는 시험의 판정. IO 없음 |
 | `gtg/structure.py` | 변경 코드에 구조 기준을 적용한 차단과 검토 대상 표시 |
 | `gtg/package.py` | 호스트별 패키지 생성과 원문과 훅 검증 |
 | `gtg/install.py` | 호스트 감지, 설치, 검사, 제거와 복구 |
 | `gtg/install_journal.py` | 파일 이동의 사전 기록과 되돌리기 |
 | `gtg/legacy.py` | 구형 프로필 링크의 보존과 복구 |
+| `gtg/render.py` | 명령 결과 JSON을 모델과 터미널에 맞춰 쓰기 |
 | `gtg/__main__.py` | 에이전트가 쓰는 CLI 진입점 |
 
 평가 프레임워크의 구조는 [평가 문서](../../evals/README.md)에 기술되어 있습니다.

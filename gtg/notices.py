@@ -8,11 +8,12 @@ Antigravity가 주입한 systemMessage는 대화 기록에 남아 이후 모든 
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 from pathlib import Path
 import time
+
+from .digests import sha256
 
 
 # 대화를 압축하면 지난 안내가 요약에서 빠질 수 있는데 훅은 압축 시점을 알 수 없습니다. 그래서
@@ -38,7 +39,7 @@ def fresh(conversation: str, parts: dict, steps: object) -> dict:
         record = load(path)
         result = {}
         for name, text in parts.items():
-            digest = hashlib.sha256(text.encode()).hexdigest()
+            digest = sha256(text.encode()).hexdigest()
             if not already_sent(record.get(name), digest, steps):
                 result[name] = text
                 record[name] = [digest, steps]

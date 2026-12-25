@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from gtg.hooks import handle
-from gtg.reminders import LIMIT, runs_something
+from gtg.reminders import LIMIT
 from isolated_cache import isolate_cache
 
 
@@ -58,11 +58,26 @@ class ReminderTests(unittest.TestCase):
         self.tool("edit_file", Path="/work/app.py")
         self.assertTrue(self.call(), "새 턴에서는 다시 셉니다.")
 
-    def test_read_only_commands_are_not_counted_as_a_run(self):
-        for command in ("ls -la", "cat a.py", "rg TODO . | head", "git status 2>&1", "sed -n 1,20p a.py"):
-            self.assertFalse(runs_something(command), command)
-        for command in ("pytest", "python3 app.py", "cd x && make", "sed -i s/a/b/ f", "git commit -m x"):
-            self.assertTrue(runs_something(command), command)
+    def test_editing_through_the_shell_is_an_edit_not_a_run(self):
+        self.tool("run_command", CommandLine="sed -i '' 's/a/b/' src/app.py")
+        self.assertIn("실행하지 않았습니다", self.call())
+        self.tool("write_file", Path="/work/app.py", Content="x")
+        self.tool("run_command", CommandLine="git commit -am wip")
+        self.assertIn("실행하지 않았습니다", self.call(), "커밋은 고친 코드를 실행한 것이 아닙니다.")
+
+    def test_the_same_weakening_is_not_repeated_in_one_turn(self):
+        for _ in range(2):
+            self.tool("edit_file", Path="/work/tests/test_a.py", Target="assert f() == 1", Replacement="pass")
+            self.tool("run_command", CommandLine="pytest")
+        self.assertIn("단언", self.call())
+        self.tool("edit_file", Path="/work/tests/test_a.py", Target="assert f() == 1", Replacement="pass")
+        self.assertNotIn("단언", self.call())
+
+    def test_only_one_notice_is_shown_at_a_time(self):
+        self.tool("edit_file", Path="/work/tests/test_a.py", Target="assert f() == 1", Replacement="pass")
+        self.assertIn("단언", self.call())
+        self.assertIn("실행하지 않았습니다", self.call())
+        self.assertEqual(self.call(), "")
 
 
 if __name__ == "__main__":

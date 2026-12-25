@@ -20,16 +20,10 @@ jobs:
       - name: 저장소 확인
         uses: actions/checkout@v6
 
-      - name: 실행·훅·설치·실패 복구 검증
+      - name: 실행·훅·설치·실패 복구와 윤문 엔진 시험
         run: |
           bash -n scripts/install.sh
-          python3 -m unittest discover -s tests -v
-
-      - name: 윤문 엔진과 문체 측정 스크립트 시험
-        run: |
-          (cd vendor/ai-smell-meter && python3 -m unittest discover -s tests)
-          (cd vendor/k-fable-md && python3 -m unittest discover -s scripts/tests)
-          (cd vendor/k-fable-md/scripts && python3 -m unittest discover -s tests)
+          python3 scripts/run_tests.py
 
       - name: 공식 진입점으로 격리 설치 검사
         run: |

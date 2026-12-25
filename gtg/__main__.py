@@ -21,6 +21,7 @@ from .testing import run_unittest
 from .structure import review as review_structure
 from .lessons import recent as recent_lessons, record as record_lesson
 from .platforms import PLATFORMS
+from .render import emit
 
 
 def read_document(path: Path) -> dict:
@@ -38,6 +39,8 @@ def write_document(path: Path, document: dict):
 def build_parser() -> argparse.ArgumentParser:
     """CLI 계약을 한 곳에서 정의합니다. 문서 검사도 이 파서를 그대로 읽습니다."""
     parser = argparse.ArgumentParser(description=__doc__)
+    # 틀린 명령 이름에 가까운 이름을 알려 추측 호출을 줄입니다. 3.14 이전의 argparse는 이 속성을 읽지 않습니다.
+    parser.suggest_on_error = True
     parser.add_argument("--state", type=Path)
     commands = parser.add_subparsers(dest="command", required=True)
     environment = commands.add_parser("environment", help="로컬 실행 환경을 관찰하고 명시한 필요조건과 비교합니다.")
@@ -120,37 +123,36 @@ def stateless(args) -> int | None:
     """상태 DB를 열지 않는 명령입니다. 처리했으면 종료 코드를, 아니면 None을 돌려줍니다."""
     if args.command == "unittest":
         result = run_unittest(args.workspace, args.start_directory, args.pattern, args.require)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        emit(result)
         return int(not result["passed"])
     if args.command == "environment":
         requirements = read_document(args.expect) if args.expect else None
         if args.expect and not isinstance(requirements, dict):
             raise ValueError("환경 조건 파일은 비어 있지 않은 JSON 객체여야 합니다.")
         result = observe_environment(requirements)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        emit(result)
         return int(result["matches"] is False)
     if args.command == "inspect":
         result = inspect(args.workspace, args.paths, args.max_bytes, args.start_line, args.end_line)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        emit(result)
         return 0
     if args.command == "structure":
         result = review_structure(args.workspace, args.base, args.paths, max_lines=args.max_lines,
                                   max_methods=args.max_methods)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        emit(result)
         return int(not result["passed"])
     if args.command == "lesson":
-        print(json.dumps(record_lesson(args.workspace, args.text, args.evidence), ensure_ascii=False, indent=2))
+        emit(record_lesson(args.workspace, args.text, args.evidence))
         return 0
     if args.command == "lessons":
         if not 1 <= args.limit <= 100:
             raise ValueError("limit은 1 이상 100 이하여야 합니다.")
-        print(json.dumps({"lessons": recent_lessons(args.workspace.resolve(strict=True), args.limit)},
-                         ensure_ascii=False, indent=2))
+        emit({"lessons": recent_lessons(args.workspace.resolve(strict=True), args.limit)})
         return 0
     if args.command == "replay":
         # 상태 DB를 읽지 않습니다. 증명서와 현재 파일만으로 다시 실행합니다.
         report = replay(read_document(args.certificate), args.workspace, trust_commands=args.trust_commands)
-        print(json.dumps(report, ensure_ascii=False, indent=2))
+        emit(report)
         # pass는 0, 재현 실패는 1, 확인하지 못한 범위가 남으면 2입니다.
         return {"pass": 0, "invalid": 1, "inconclusive": 2}[report["verdict"]]
     return None
@@ -249,8 +251,7 @@ def stateful(store: Store, args, state_root: Path, state_path: Path) -> tuple[di
         document = certificate(store, args.task_id)
         if args.output:
             write_document(args.output, document)
-        print(json.dumps({**document, "state_path": str(state_path),
-                          "output": str(args.output) if args.output else None}, ensure_ascii=False, indent=2))
+        emit({**document, "state_path": str(state_path), "output": str(args.output) if args.output else None})
         # 표준 출력의 편의 필드는 digest 본문이 아닙니다. 저장 파일은 본문만 담습니다.
         return int(not document["verified"])
     if args.command == "checkpoint":
@@ -272,7 +273,7 @@ def main() -> int:
             return handled
         state_root, state_path = state_location(args)
         if args.command == "tasks":
-            print(json.dumps(discover(state_root, state_path, args.limit, args.offset), ensure_ascii=False, indent=2))
+            emit(discover(state_root, state_path, args.limit, args.offset))
             return 0
         guard_state(args, state_root, state_path)
         store = Store(state_path)
@@ -285,7 +286,7 @@ def main() -> int:
         result["state_path"] = str(state_path)
         if args.command in BRIEF_COMMANDS:
             result = brief(result)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        emit(result)
         return code
     except (OSError, ValueError, sqlite3.Error) as error:
         print(json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False))

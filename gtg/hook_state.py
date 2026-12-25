@@ -10,12 +10,12 @@ import re
 
 from .context_message import unfinished_context
 from .discovery import saved_tasks
-from .hooks import RUNNER, STOP_EVENTS, allow_stop, first_turn, has_state
+from .hooks import RUNNER, STOP_EVENTS, allow_stop, first_turn, has_state, subagent
 from .platforms import antigravity, session_key
 from .runner import status
 from .sessions import Sessions
-from .spec import fingerprint
 from .store import Store
+from .watch import fingerprint
 
 
 NATURAL_STOPS = {"model_stop", "NO_TOOL_CALL"}
@@ -36,7 +36,7 @@ def connect(resources: ExitStack, event: str, session: str, roots: tuple[Path, .
         sessions = Sessions(store)
         link = sessions.get(session)
         if not link:
-            if first_turn(event, payload):
+            if first_turn(event, payload) and not subagent(payload):
                 for task in saved_tasks(store.connection, root, limit=3)["tasks"]:
                     candidates.append({"workspace": str(root), "task_id": task["task_id"],
                                        "goal": task["goal"][:160]})
@@ -88,7 +88,7 @@ def still_running(platform: str, reports: list, empty: dict) -> dict | None:
     return {"decision": "stop", "reason": notice}
 
 
-def progress_signature(entries: list, reports: list) -> str:
+def progress_signature(entries: list, reports: list, known: dict) -> str:
     """턴 시작이나 지난 자동 재개 뒤에 작업이 달라졌는지 비교할 값입니다.
 
     검사 상태와 실행 번호, 감시 파일 내용이 모두 그대로면 모델이 작업을 건드리지 않은 것이므로
@@ -99,7 +99,7 @@ def progress_signature(entries: list, reports: list) -> str:
         latest = store.latest(link["task_id"])
         watched = sorted({name for check in report["spec"]["checks"] for name in check["watch"]})
         try:
-            files = fingerprint(root, watched)
+            files = fingerprint(root, watched, known)
         except (OSError, ValueError):
             files = None
         states = [[check["id"], check["status"], latest.get(check["id"], {}).get("run_id")]
@@ -116,7 +116,7 @@ def continuation(platform: str, payload: dict) -> bool:
 
 
 def resume(platform: str, session: str, entries: list, reports: list,
-           event_id: str, message: str, empty: dict, payload: dict) -> dict:
+           event_id: str, message: str, empty: dict, payload: dict, known: dict) -> dict:
     """남은 예산 안에서만 자연 종료를 되돌립니다. 상한에 닿으면 이유와 함께 중단합니다."""
     held = still_running(platform, reports, empty)
     if held is not None:
@@ -133,7 +133,7 @@ def resume(platform: str, session: str, entries: list, reports: list,
         return exhausted(platform, reason)
     # 재개는 필요할 때만 합니다. 검사 완료를 요구하는 것은 이번 턴이 작업을 실제로 건드렸을 때뿐이고,
     # 되돌린 뒤에도 그대로면 더 되돌리지 않습니다.
-    signature = progress_signature(entries, reports)
+    signature = progress_signature(entries, reports, known)
     if all(link["signature"] == signature for _, _, _, link in entries):
         if not continuation(platform, payload):
             return empty
@@ -186,9 +186,10 @@ def apply(platform: str, event: str, payload: dict, raw_session: str,
                 parts["state"] = (parts.get("state", "") + "GTG에 일시 중단된 작업이 있습니다: " + "; ".join(paused)[:1000]
                                   + ". 현재 사용자 요청이 재개를 뜻할 때만 연결 상태를 확인하고 이어가세요. 중단을 완료로 해석하지 마세요.")
             return empty
-        reports = [(root, status(store, link["task_id"])) for root, store, _, link in entries]
+        known: dict = {}
+        reports = [(root, status(store, link["task_id"], known)) for root, store, _, link in entries]
         if not stopping and first_turn(event, payload):
-            signature = progress_signature(entries, reports)
+            signature = progress_signature(entries, reports, known)
             for _, _, sessions, _ in entries:
                 sessions.remember(session, signature)
         unfinished = [(root, report) for root, report in reports if not report["verified"]]
@@ -201,4 +202,4 @@ def apply(platform: str, event: str, payload: dict, raw_session: str,
             parts.pop("host", None)
             parts["state"] = state
             return empty
-        return resume(platform, session, entries, reports, event_id, state, allow_stop(platform), payload)
+        return resume(platform, session, entries, reports, event_id, state, allow_stop(platform), payload, known)

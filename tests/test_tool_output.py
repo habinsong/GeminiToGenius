@@ -1,4 +1,4 @@
-"""PostToolUse 출력 축약이 빌드·시험의 큰 출력에만 적용되고 원문을 잃지 않는지 확인합니다."""
+"""PostToolUse 출력 축약이 큰 명령 출력에만 적용되고 파일 본문과 원문을 잃지 않는지 확인합니다."""
 
 import json
 import os
@@ -10,25 +10,10 @@ import tempfile
 import unittest
 
 from gtg.hooks import handle
-from gtg.tool_output import FAILED_THRESHOLD, PASSED_THRESHOLD, build_only
+from gtg.tool_output import FAILED_THRESHOLD, OTHER_THRESHOLD, PASSED_THRESHOLD
 
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-class BuildCommandTests(unittest.TestCase):
-    def test_build_and_test_commands_are_recognized(self):
-        for command in ("pytest -q", "cd app && npm test", "CI=1 npm run build 2>&1",
-                        "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests",
-                        "timeout 600 cargo test", "./gradlew build", "export A=1; make -j4", "go vet ./..."):
-            with self.subTest(command=command):
-                self.assertTrue(build_only(command))
-
-    def test_commands_that_show_file_contents_are_left_alone(self):
-        for command in ("cat big.log", "cat notes.txt && pytest", "pytest | tail -50", "rg error .",
-                        "git log", "npm view react", "cd src", "python3 script.py", "echo pytest"):
-            with self.subTest(command=command):
-                self.assertFalse(build_only(command))
 
 
 class TrimTests(unittest.TestCase):
@@ -90,6 +75,34 @@ class TrimTests(unittest.TestCase):
             with self.subTest(payload=str(payload)[:120]):
                 self.assertEqual(handle("antigravity", "PostToolUse", payload), {})
         self.assertFalse((self.artifacts / "gtg-outputs").exists())
+
+    def test_a_piped_success_is_not_treated_as_a_pass(self):
+        """`pytest | tail`의 종료 코드 0은 tail의 것이라 실패 줄을 버리면 안 됩니다."""
+        result = self.big(0)
+        for command in ("pytest 2>&1 | tail -7000", "pytest; echo done"):
+            output = handle("antigravity", "PostToolUse", self.payload(result, command=command))["overwriteResult"]
+            self.assertIn("AssertionError", output, command)
+        output = handle("antigravity", "PostToolUse", self.payload(result, command="cd app && pytest"))["overwriteResult"]
+        self.assertNotIn("AssertionError", output)
+
+    def test_search_output_keeps_both_ends_and_a_full_copy(self):
+        lines = [f"src/file{index}.py:10: match {index}" for index in range(2000)]
+        result = "Command exited with code 0.\n" + "\n".join(lines)
+        self.assertGreater(len(result), OTHER_THRESHOLD)
+        output = handle("antigravity", "PostToolUse", self.payload(result, command="rg match src"))["overwriteResult"]
+        self.assertLess(len(output), 9000)
+        self.assertIn(lines[0], output)
+        self.assertIn(lines[-1], output)
+        self.assertEqual((self.artifacts / "gtg-outputs/step-7.log").read_text(encoding="utf-8"), result)
+        below = result[:OTHER_THRESHOLD]
+        self.assertEqual(handle("antigravity", "PostToolUse", self.payload(below, command="rg match src")), {})
+
+    def test_file_bodies_are_never_shortened(self):
+        big = self.big(0)
+        for command in ("cat a.py", "sed -n 1,9000p a.py", "cd x && git diff", "git -C x show HEAD:a.py",
+                        "find . -name '*.py' | xargs cat", "pytest; cat a.py", "echo $(cat a.py)"):
+            with self.subTest(command=command):
+                self.assertEqual(handle("antigravity", "PostToolUse", self.payload(big, command=command)), {})
 
     def test_hook_process_accepts_output_larger_than_the_prompt_event_limit(self):
         result = "Command exited with code 1.\n" + ("FAILED case\n" * 90_000)

@@ -20,7 +20,8 @@ try:
 except ImportError:  # 윈도우에는 없습니다. 이때는 PID 판단으로 물러납니다.
     fcntl = None
 
-from .spec import evidential, task_scope, validate
+from .spec import evidential, validate
+from .watch import task_scope
 from .code_contract import ensure_sources
 
 

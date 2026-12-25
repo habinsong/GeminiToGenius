@@ -10,6 +10,7 @@ import tokenize
 
 from .changes import EMPTY, collect, workspace_texts
 from .code_shape import shape
+from .drift import source_text_tests, weakened_tests
 
 
 CODE = {".py", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".go", ".rs", ".java", ".kt", ".kts", ".swift",
@@ -97,6 +98,21 @@ def size(file: dict, max_lines: int, new_definitions: bool) -> list[dict]:
     return [finding("oversized-file", severity, file["path"], None,
                     f"파일이 {new}줄로 기준 {max_lines}줄을 넘었고 이번 변경으로 커졌습니다. 새 책임은 따로 모듈로 나누세요.",
                     before=old, after=new, reason=reason)]
+
+
+def drift_signals(files: list[dict], deleted: list[dict]) -> list[dict]:
+    found = [finding("weakened-test", "review", item["path"], None,
+                     item["detail"] + ". 요청이 그 검사를 바꾸라는 것이 아니면 되돌리고, 의도한 변경이면 보고에 이유를 쓰세요.")
+             for item in weakened_tests(files, deleted)]
+    for file in files:
+        if not (file["path"].endswith(".py") and is_test(file["path"])):
+            continue
+        for name, start, end in source_text_tests(file["after"], CODE):
+            if any(start <= number <= end for number in file["added"]):
+                found.append(finding("source-text-test", "review", file["path"], start,
+                                     "코드 파일의 글자만 읽어 비교하는 시험입니다. 동작이 틀려도 통과하므로 함수나 명령을 실제로 부르세요.",
+                                     name))
+    return found
 
 
 def references(texts: dict[str, str] | None) -> dict | None:
@@ -216,6 +232,7 @@ def review(root: Path, base: str | None = None, paths: list[str] | None = None, 
             findings += python_signals(file, refs, max_lines, max_methods)
         else:
             findings += size(file, max_lines, False)
+    findings += drift_signals(code, scope["deleted"])
     blocking = sum(1 for f in findings if f["severity"] == "block")
     baseline = ("none" if scope["base"] is None else "empty_repository" if scope["base"] == EMPTY
                 else "git:" + scope["base"])

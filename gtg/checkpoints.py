@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 import time
 
-from .spec import fingerprint, relative
+from .spec import relative
+from .watch import fingerprint
 from .store import Store
 
 

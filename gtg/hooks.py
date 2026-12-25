@@ -86,10 +86,21 @@ def first_turn(event: str, payload: dict) -> bool:
     return event == "BeforeAgent" or (event == "PreInvocation" and payload.get("invocationNum") == 0)
 
 
+def subagent(payload: dict) -> bool:
+    """하위 에이전트의 대화입니다. 최상위 대화에서는 두 식별자가 같습니다.
+
+    작업 등록과 재개는 부모의 일이고 하위 에이전트는 부모의 요청만 근거로 일합니다. 등록에 쓰는 경로와
+    재개 후보를 넣으면 토큰만 늘고 부모의 작업을 잘못 이어받을 수 있어 뺍니다
+    (https://antigravity.google/docs/hooks, 2026-12-25 확인).
+    """
+    top = payload.get("rootConversationId")
+    return isinstance(top, str) and bool(top) and top != payload.get("conversationId")
+
+
 def mid_turn(event: str, payload: dict) -> bool:
     """같은 턴의 두 번째 이후 모델 호출입니다.
 
-    턴을 시작할 때 넣은 안내는 대화에 남아 있으므로 다시 넣지 않고 수정 뒤 실행 알림만 확인합니다.
+    턴을 시작할 때 넣은 안내는 대화에 남아 있으므로 다시 넣지 않고 도구 결과에서 생긴 알림만 확인합니다.
     매 호출 반복하면 같은 문장이 쌓여 컨텍스트와 비용만 늘고, 검사 파일 지문을 매번 다시
     계산하게 됩니다. 현재 상태의 강제는 종료 훅이 맡습니다.
     """
@@ -98,7 +109,7 @@ def mid_turn(event: str, payload: dict) -> bool:
 
 
 def remind(platform: str, session: str, payload: dict) -> dict:
-    """작업 상태를 읽지 않고, 코드를 고친 뒤 실행하지 않았을 때만 한 줄을 넣습니다."""
+    """작업 상태를 읽지 않고, 도구 결과에서 짚을 것이 생겼을 때만 한 문단을 넣습니다."""
     from .reminders import due
 
     message = due(session_key(platform, session), payload)
@@ -151,7 +162,8 @@ def handle(platform: str, event: str, payload: dict) -> dict:
     stopping = event in STOP_EVENTS
     parts = {}
     if roots and first_turn(event, payload):
-        parts = {"host": identity(platform, session, roots), "lessons": lessons_notice(roots)}
+        host = "" if subagent(payload) else identity(platform, session, roots)
+        parts = {"host": host, "lessons": lessons_notice(roots)}
     if any(has_state(root) for root in roots):
         from .hook_state import apply
 

@@ -12,7 +12,8 @@ import unittest
 from unittest.mock import patch
 
 from gtg.runner import execute, status
-from gtg.spec import fingerprint, validate
+from gtg.spec import validate
+from gtg.watch import fingerprint
 from gtg.store import Store
 
 
