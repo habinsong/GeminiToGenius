@@ -79,6 +79,9 @@ def evaluate_function(workspace: Path, case: dict) -> tuple[list[dict], dict]:
     request = [{"args": check["args"], "kwargs": check.get("kwargs", {})} for check in case["checks"]]
     # 환경 인증값을 전달하지 않습니다. 별도 프로세스이며 OS 샌드박스는 아닙니다.
     environment = {"PATH": os.defpath}
+    if "SYSTEMROOT" in os.environ:
+        # Windows의 Python 3.10은 이 값이 없으면 난수를 초기화하지 못해 시작하지 않습니다. 비밀값은 아닙니다.
+        environment["SYSTEMROOT"] = os.environ["SYSTEMROOT"]
     with tempfile.TemporaryDirectory() as cache, tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         process = subprocess.Popen([sys.executable, "-I", "-B", "-X", "utf8", "-X", f"pycache_prefix={cache}",
                                     str(PROBE), str(workspace), case["module"], case["function"]],

@@ -88,6 +88,6 @@ jobs:
           foreach ($command in 'install', 'doctor', 'uninstall') {
             python scripts\install.py $command --home $detect
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            python scripts\install.py $command --platform gemini-cli --home $detect
+            python scripts\install.py $command --platform gemini-cli --home "$env:RUNNER_TEMP\gemini-cli"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
